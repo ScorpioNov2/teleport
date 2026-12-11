@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f6f8">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116">
+  <title>Teleport</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23F2B705'/%3E%3Cpath d='M11 9 7 13l4 4M7 13h13M21 23l4-4-4-4M25 19H12' fill='none' stroke='%2312161D' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <!-- Áp theme đã lưu trước khi vẽ trang để không bị nháy sáng/tối -->
+  <script>
+    try { var t = localStorage.getItem('ld-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <noscript><p class="noscript">Teleport needs JavaScript to run.</p></noscript>
+
+  <div class="app">
+    <header class="top">
+      <a class="brand" href="/" aria-label="Teleport">
+        <svg data-icon="logo" aria-hidden="true"></svg>
+        <span>Teleport</span>
+      </a>
+
+      <div class="tools">
+        <span class="conn" id="conn" data-state="retry" role="status">
+          <svg id="connIcon" data-icon="wifi" aria-hidden="true"></svg>
+          <span id="connText"></span>
+        </span>
+
+        <button type="button" class="icon-btn" id="refreshBtn" data-i18n-aria="refresh" data-i18n-title="refresh">
+          <svg data-icon="refresh" aria-hidden="true"></svg>
+        </button>
+
+        <!-- Menu thật của hệ điều hành nằm trong suốt phía trên nút, nên chạm vào là mở danh sách ngôn ngữ -->
+        <label class="icon-btn lang">
+          <svg data-icon="globe" aria-hidden="true"></svg>
+          <span id="langCode"></span>
+          <select id="langSelect" data-i18n-aria="language" data-i18n-title="language"></select>
+        </label>
+
+        <button type="button" class="icon-btn" id="themeBtn">
+          <svg id="themeIcon" data-icon="monitor" aria-hidden="true"></svg>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <section class="send" aria-labelledby="h-send">
+        <h2 id="h-send" data-i18n="send.title"></h2>
+
+        <label class="drop" id="drop" for="fileInput">
+          <input type="file" id="fileInput" class="sr-only" multiple>
+          <span class="drop-icon"><svg data-icon="upload" aria-hidden="true"></svg></span>
+          <strong data-i18n="drop.title"></strong>
+          <span class="hint" data-i18n="drop.hint"></span>
+        </label>
+
+        <ul class="uploads" id="uploads" aria-live="polite"></ul>
+
+        <form class="compose" id="textForm">
+          <label for="textInput" class="sr-only" data-i18n="text.label"></label>
+          <textarea id="textInput" rows="3" maxlength="20000" data-i18n-placeholder="text.placeholder"></textarea>
+          <div class="compose-actions">
+            <button type="button" class="btn" id="pasteBtn">
+              <svg data-icon="paste" aria-hidden="true"></svg>
+              <span data-i18n="text.paste"></span>
+            </button>
+            <button type="submit" class="btn primary" id="sendBtn">
+              <svg data-icon="send" aria-hidden="true"></svg>
+              <span data-i18n="text.send"></span>
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section class="shared" aria-labelledby="h-shared">
+        <h2 id="h-shared" data-i18n="shared.title"></h2>
+
+        <h3 data-i18n="shared.texts"></h3>
+        <ul class="rows" id="textList"></ul>
+
+        <h3><span data-i18n="shared.files"></span> <span class="count" id="fileCount"></span></h3>
+        <ul class="rows" id="fileList"></ul>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

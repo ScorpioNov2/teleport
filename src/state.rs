@@ -1,0 +1,92 @@
+use std::{
+    collections::VecDeque,
+    path::PathBuf,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc, RwLock,
+    },
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+use serde::Serialize;
+use tokio::sync::{broadcast, Mutex};
+
+pub type SharedState = Arc<AppState>;
+
+/// Tiền tố của file tạm khi đang upload. Các file này bị ẩn khỏi danh sách.
+pub const TEMP_PREFIX: &str = ".landrop-";
+
+pub fn is_temp_name(name: &str) -> bool {
+    name.starts_with(TEMP_PREFIX) && name.ends_with(".part")
+}
+
+pub fn now_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct FileInfo {
+    pub name: String,
+    pub size: u64,
+    pub timestamp: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct TextItem {
+    pub id: u64,
+    pub content: String,
+    pub timestamp: u64,
+}
+
+/// Sự kiện phát tới mọi trình duyệt đang mở qua SSE.
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "type")]
+pub enum SystemEvent {
+    FileAdded { name: String, size: u64, timestamp: u64 },
+    FileDeleted { name: String },
+    TextAdded { id: u64, content: String, timestamp: u64 },
+}
+
+pub struct AppState {
+    pub tx: broadcast::Sender<SystemEvent>,
+    pub text_history: RwLock<VecDeque<TextItem>>,
+    pub storage_path: PathBuf,
+    pub max_text_history: usize,
+    /// Tuần tự hóa bước "chọn tên cuối + đổi tên" để hai upload trùng tên không ghi đè nhau.
+    pub finalize_lock: Mutex<()>,
+    next_text_id: AtomicU64,
+    next_temp_id: AtomicU64,
+}
+
+impl AppState {
+    pub fn new(storage_path: PathBuf, max_text_history: usize) -> SharedState {
+        let (tx, _) = broadcast::channel(256);
+        Arc::new(Self {
+            tx,
+            text_history: RwLock::new(VecDeque::new()),
+            storage_path,
+            max_text_history,
+            finalize_lock: Mutex::new(()),
+            next_text_id: AtomicU64::new(1),
+            next_temp_id: AtomicU64::new(1),
+        })
+    }
+
+    pub fn publish(&self, event: SystemEvent) {
+        // Lỗi nghĩa là chưa có ai đang lắng nghe, không cần xử lý.
+        let _ = self.tx.send(event);
+    }
+
+    pub fn next_text_id(&self) -> u64 {
+        self.next_text_id.fetch_add(1, Ordering::Relaxed)
+    }
+
+    pub fn next_temp_path(&self) -> PathBuf {
+        let n = self.next_temp_id.fetch_add(1, Ordering::Relaxed);
+        self.storage_path
+            .join(format!("{TEMP_PREFIX}{}-{n}.part", std::process::id()))
+    }
+}

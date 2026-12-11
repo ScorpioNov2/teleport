@@ -1,0 +1,23 @@
+[package]
+name = "teleport"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.79"
+description = "Chuyển file nội bộ trong mạng LAN, 100% offline, một file thực thi duy nhất"
+
+[dependencies]
+axum = { version = "0.7", default-features = false, features = ["http1", "tokio", "json", "multipart"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "fs", "io-util", "sync", "signal"] }
+tokio-util = { version = "0.7", features = ["io"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+qrcode = { version = "0.14", default-features = false }
+if-addrs = "0.13"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
