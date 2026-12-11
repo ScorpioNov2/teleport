@@ -1,15 +1,17 @@
 use std::{
-    collections::VecDeque,
+    collections::{HashMap, VecDeque},
     path::PathBuf,
     sync::{
         atomic::{AtomicU64, Ordering},
-        Arc, RwLock,
+        Arc, Mutex as StdMutex, RwLock,
     },
     time::{SystemTime, UNIX_EPOCH},
 };
 
 use serde::Serialize;
 use tokio::sync::{broadcast, Mutex};
+
+use crate::auth::Auth;
 
 pub type SharedState = Arc<AppState>;
 
@@ -48,6 +50,15 @@ pub enum SystemEvent {
     FileAdded { name: String, size: u64, timestamp: u64 },
     FileDeleted { name: String },
     TextAdded { id: u64, content: String, timestamp: u64 },
+    TextDeleted { id: u64 },
+}
+
+/// CRC32 của một file, chỉ dùng được khi cả kích thước lẫn thời gian sửa đổi còn khớp.
+#[derive(Clone, Copy)]
+struct CrcEntry {
+    size: u64,
+    mtime: u64,
+    crc: u32,
 }
 
 pub struct AppState {
@@ -57,12 +68,22 @@ pub struct AppState {
     pub max_text_history: usize,
     /// Tuần tự hóa bước "chọn tên cuối + đổi tên" để hai upload trùng tên không ghi đè nhau.
     pub finalize_lock: Mutex<()>,
+    /// `None` = không đặt PIN, ai trong LAN cũng dùng được.
+    pub auth: Option<Auth>,
+    /// `None` = không tự xóa file cũ.
+    pub max_age_hours: Option<f64>,
+    crc_cache: StdMutex<HashMap<String, CrcEntry>>,
     next_text_id: AtomicU64,
     next_temp_id: AtomicU64,
 }
 
 impl AppState {
-    pub fn new(storage_path: PathBuf, max_text_history: usize) -> SharedState {
+    pub fn new(
+        storage_path: PathBuf,
+        max_text_history: usize,
+        auth: Option<Auth>,
+        max_age_hours: Option<f64>,
+    ) -> SharedState {
         let (tx, _) = broadcast::channel(256);
         Arc::new(Self {
             tx,
@@ -70,6 +91,9 @@ impl AppState {
             storage_path,
             max_text_history,
             finalize_lock: Mutex::new(()),
+            auth,
+            max_age_hours,
+            crc_cache: StdMutex::new(HashMap::new()),
             next_text_id: AtomicU64::new(1),
             next_temp_id: AtomicU64::new(1),
         })
@@ -88,5 +112,24 @@ impl AppState {
         let n = self.next_temp_id.fetch_add(1, Ordering::Relaxed);
         self.storage_path
             .join(format!("{TEMP_PREFIX}{}-{n}.part", std::process::id()))
+    }
+
+    // ── Bộ nhớ đệm CRC: upload tính sẵn CRC theo từng chunk, nên tải ZIP không phải đọc lại file ──
+
+    pub fn cache_crc(&self, name: &str, size: u64, mtime: u64, crc: u32) {
+        self.crc_cache
+            .lock()
+            .unwrap()
+            .insert(name.to_owned(), CrcEntry { size, mtime, crc });
+    }
+
+    pub fn cached_crc(&self, name: &str, size: u64, mtime: u64) -> Option<u32> {
+        let cache = self.crc_cache.lock().unwrap();
+        let e = cache.get(name)?;
+        (e.size == size && e.mtime == mtime).then_some(e.crc)
+    }
+
+    pub fn forget_crc(&self, name: &str) {
+        self.crc_cache.lock().unwrap().remove(name);
     }
 }

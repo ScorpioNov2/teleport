@@ -1,14 +1,17 @@
 use std::{
+    collections::HashMap,
     convert::Infallible,
     ffi::OsStr,
     io,
+    net::SocketAddr,
     path::{Path as FsPath, PathBuf},
 };
 
 use axum::{
     body::Body,
-    extract::{DefaultBodyLimit, Multipart, Path, State},
-    http::{header, HeaderValue, StatusCode},
+    extract::{ConnectInfo, DefaultBodyLimit, Multipart, Path, Query, State},
+    http::{header, HeaderMap, HeaderValue, StatusCode},
+    middleware,
     response::{
         sse::{Event, KeepAlive, Sse},
         IntoResponse, Response,
@@ -19,11 +22,12 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use tokio::{fs::File, io::AsyncWriteExt};
 use tokio_stream::{wrappers::BroadcastStream, Stream, StreamExt};
-use tokio_util::io::ReaderStream;
 
 use crate::{
-    i18n,
+    auth, i18n,
+    serve::{self, Mode},
     state::{is_temp_name, now_secs, FileInfo, SharedState, SystemEvent, TextItem},
+    zip::Crc32,
 };
 
 // Giao diện được nhúng thẳng vào file thực thi, không cần đọc đĩa hay Internet.
@@ -33,22 +37,32 @@ const APP_JS: &str = include_str!("../assets/app.js");
 
 const MAX_TEXT_CHARS: usize = 20_000;
 const MAX_NAME_BYTES: usize = 200;
-const DOWNLOAD_BUF: usize = 256 * 1024;
 
 pub fn router(state: SharedState) -> Router {
-    Router::new()
-        .route("/", get(|| asset("text/html; charset=utf-8", INDEX_HTML)))
-        .route("/style.css", get(|| asset("text/css; charset=utf-8", STYLE_CSS)))
-        .route("/app.js", get(|| asset("application/javascript; charset=utf-8", APP_JS)))
-        .route("/api/locales", get(|| async { Json(i18n::list()) }))
-        .route("/i18n/:code", get(locale))
+    // Mọi route dữ liệu đều đi qua `require_auth` (không làm gì nếu không đặt PIN).
+    let protected = Router::new()
         .route("/api/init", get(init))
         // Chỉ route upload được bỏ giới hạn kích thước body (mặc định axum là 2MB).
         .route("/api/upload", post(upload).layer(DefaultBodyLimit::disable()))
         .route("/api/download/:name", get(download))
+        .route("/api/download-all", get(serve::download_all))
+        .route("/api/preview/:name", get(preview))
         .route("/api/files/:name", delete(delete_file))
         .route("/api/text", post(add_text))
+        .route("/api/text/:id", delete(delete_text))
         .route("/api/events", get(events))
+        .route_layer(middleware::from_fn_with_state(state.clone(), auth::require_auth));
+
+    // Giao diện, ngôn ngữ và đăng nhập là công khai: chúng không chứa dữ liệu của người dùng.
+    Router::new()
+        .route("/", get(index))
+        .route("/style.css", get(|| asset("text/css; charset=utf-8", STYLE_CSS)))
+        .route("/app.js", get(|| asset("application/javascript; charset=utf-8", APP_JS)))
+        .route("/api/locales", get(|| async { Json(i18n::list()) }))
+        .route("/i18n/:code", get(locale))
+        .route("/api/session", get(auth::session))
+        .route("/api/login", post(auth::login))
+        .merge(protected)
         .with_state(state)
 }
 
@@ -59,18 +73,31 @@ pub struct ApiError {
     status: StatusCode,
     code: &'static str,
     message: String,
+    retry_after: Option<u64>,
 }
 
 impl ApiError {
-    fn new(status: StatusCode, code: &'static str, message: impl Into<String>) -> Self {
-        Self { status, code, message: message.into() }
+    pub(crate) fn new(status: StatusCode, code: &'static str, message: impl Into<String>) -> Self {
+        Self { status, code, message: message.into(), retry_after: None }
+    }
+
+    pub(crate) fn with_retry_after(mut self, secs: u64) -> Self {
+        self.retry_after = Some(secs);
+        self
     }
 }
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        let body = serde_json::json!({ "code": self.code, "error": self.message });
-        (self.status, Json(body)).into_response()
+        let mut body = serde_json::json!({ "code": self.code, "error": self.message });
+        if let Some(secs) = self.retry_after {
+            body["retry_after"] = secs.into();
+        }
+        let mut res = (self.status, Json(body)).into_response();
+        if let Some(secs) = self.retry_after {
+            res.headers_mut().insert(header::RETRY_AFTER, secs.into());
+        }
+        res
     }
 }
 
@@ -83,7 +110,7 @@ impl From<io::Error> for ApiError {
     }
 }
 
-type ApiResult<T> = Result<T, ApiError>;
+pub(crate) type ApiResult<T> = Result<T, ApiError>;
 
 // ───────────────────────── Tài nguyên tĩnh ─────────────────────────
 
@@ -110,22 +137,52 @@ async fn locale(Path(code): Path<String>) -> ApiResult<Response> {
         .into_response())
 }
 
+/// Trang chủ. Mã QR có dạng `/?pin=...`: nếu PIN đúng thì cấp cookie rồi chuyển về `/` để PIN không nằm lại trên thanh địa chỉ.
+async fn index(
+    State(s): State<SharedState>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Response {
+    if let (Some(auth), Some(pin)) = (&s.auth, q.get("pin")) {
+        let mut res = Response::builder()
+            .status(StatusCode::SEE_OTHER)
+            .header(header::LOCATION, "/")
+            .header(header::CACHE_CONTROL, "no-store")
+            .header("Referrer-Policy", "no-referrer");
+        if let Ok(token) = auth.login(addr.ip(), pin.trim()) {
+            res = res.header(header::SET_COOKIE, auth::session_cookie(&token));
+        }
+        return res.body(Body::empty()).expect("header hợp lệ");
+    }
+    asset("text/html; charset=utf-8", INDEX_HTML).await
+}
+
 // ───────────────────────────── /api/init ─────────────────────────────
 
 #[derive(Serialize)]
 struct InitResponse {
     files: Vec<FileInfo>,
     texts: Vec<TextItem>,
+    /// Số giờ file được giữ trước khi tự xóa, `null` nếu không bật.
+    max_age_hours: Option<f64>,
 }
 
 async fn init(State(s): State<SharedState>) -> ApiResult<Json<InitResponse>> {
     let files = list_files(&s.storage_path).await?;
     // Mới nhất lên đầu.
     let texts = s.text_history.read().unwrap().iter().rev().cloned().collect();
-    Ok(Json(InitResponse { files, texts }))
+    Ok(Json(InitResponse { files, texts, max_age_hours: s.max_age_hours }))
 }
 
-async fn list_files(dir: &FsPath) -> io::Result<Vec<FileInfo>> {
+pub(crate) fn mtime_secs(meta: &std::fs::Metadata) -> u64 {
+    meta.modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+pub(crate) async fn list_files(dir: &FsPath) -> io::Result<Vec<FileInfo>> {
     let mut rd = tokio::fs::read_dir(dir).await?;
     let mut out = Vec::new();
     while let Some(entry) = rd.next_entry().await? {
@@ -137,12 +194,7 @@ async fn list_files(dir: &FsPath) -> io::Result<Vec<FileInfo>> {
         if is_temp_name(&name) {
             continue;
         }
-        let timestamp = meta
-            .modified()
-            .ok()
-            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
+        let timestamp = mtime_secs(&meta);
         out.push(FileInfo { name, size: meta.len(), timestamp });
     }
     out.sort_by(|a, b| b.timestamp.cmp(&a.timestamp).then_with(|| a.name.cmp(&b.name)));
@@ -200,7 +252,7 @@ fn sanitize_filename(raw: &str) -> String {
 
 /// Kiểm tra tên file trong URL (tải/xóa) và ghép với thư mục lưu trữ.
 /// Chặn Path Traversal: tên phải là đúng một thành phần, không chứa `/`, `\`, `..`.
-fn resolve(storage: &FsPath, name: &str) -> ApiResult<PathBuf> {
+pub(crate) fn resolve(storage: &FsPath, name: &str) -> ApiResult<PathBuf> {
     let single_component = FsPath::new(name).file_name() == Some(OsStr::new(name));
     let bad = name.is_empty()
         || name == "."
@@ -271,6 +323,7 @@ async fn upload(State(s): State<SharedState>, mut multipart: Multipart) -> ApiRe
         let mut guard = TempGuard { path: tmp.clone(), armed: true };
         let mut file = File::create(&tmp).await?;
         let mut size = 0u64;
+        let mut crc = Crc32::new();
         while let Some(chunk) = field
             .chunk()
             .await
@@ -278,6 +331,7 @@ async fn upload(State(s): State<SharedState>, mut multipart: Multipart) -> ApiRe
         {
             file.write_all(&chunk).await?;
             size += chunk.len() as u64;
+            crc.update(&chunk);
         }
         file.flush().await?;
         drop(file); // đóng handle trước khi đổi tên (bắt buộc trên Windows)
@@ -290,6 +344,11 @@ async fn upload(State(s): State<SharedState>, mut multipart: Multipart) -> ApiRe
             name
         };
         guard.armed = false;
+
+        // Nhớ CRC để lúc tải ZIP không phải đọc lại toàn bộ file.
+        if let Ok(meta) = tokio::fs::metadata(s.storage_path.join(&final_name)).await {
+            s.cache_crc(&final_name, size, mtime_secs(&meta), crc.finish());
+        }
 
         let info = FileInfo { name: final_name, size, timestamp: now_secs() };
         s.publish(SystemEvent::FileAdded {
@@ -308,7 +367,7 @@ async fn upload(State(s): State<SharedState>, mut multipart: Multipart) -> ApiRe
 
 // ───────────────────────────── Download ─────────────────────────────
 
-fn percent_encode(s: &str) -> String {
+pub(crate) fn percent_encode(s: &str) -> String {
     let mut out = String::with_capacity(s.len() * 3);
     for b in s.bytes() {
         match b {
@@ -319,35 +378,23 @@ fn percent_encode(s: &str) -> String {
     out
 }
 
-fn content_disposition(name: &str) -> HeaderValue {
+pub(crate) fn content_disposition(name: &str, inline: bool) -> HeaderValue {
     let fallback: String = name
         .chars()
         .map(|c| if c.is_ascii_graphic() || c == ' ' { c } else { '_' })
         .map(|c| if matches!(c, '"' | '\\' | '%') { '_' } else { c })
         .collect();
-    let value = format!(
-        "attachment; filename=\"{fallback}\"; filename*=UTF-8''{}",
-        percent_encode(name)
-    );
+    let kind = if inline { "inline" } else { "attachment" };
+    let value = format!("{kind}; filename=\"{fallback}\"; filename*=UTF-8''{}", percent_encode(name));
     HeaderValue::from_str(&value).unwrap_or_else(|_| HeaderValue::from_static("attachment"))
 }
 
-async fn download(State(s): State<SharedState>, Path(name): Path<String>) -> ApiResult<Response> {
-    let path = resolve(&s.storage_path, &name)?;
-    let file = File::open(&path).await?;
-    let meta = file.metadata().await?;
-    if !meta.is_file() {
-        return Err(ApiError::new(StatusCode::NOT_FOUND, "not_found", "File not found"));
-    }
+async fn download(State(s): State<SharedState>, Path(name): Path<String>, headers: HeaderMap) -> ApiResult<Response> {
+    serve::serve_file(&s, &name, &headers, Mode::Download).await
+}
 
-    let body = Body::from_stream(ReaderStream::with_capacity(file, DOWNLOAD_BUF));
-    Ok(Response::builder()
-        .header(header::CONTENT_TYPE, "application/octet-stream")
-        .header(header::CONTENT_LENGTH, meta.len())
-        .header(header::CONTENT_DISPOSITION, content_disposition(&name))
-        .header("X-Content-Type-Options", "nosniff")
-        .body(body)
-        .expect("header hợp lệ"))
+async fn preview(State(s): State<SharedState>, Path(name): Path<String>, headers: HeaderMap) -> ApiResult<Response> {
+    serve::serve_file(&s, &name, &headers, Mode::Preview).await
 }
 
 // ───────────────────────────── Delete ─────────────────────────────
@@ -355,6 +402,7 @@ async fn download(State(s): State<SharedState>, Path(name): Path<String>) -> Api
 async fn delete_file(State(s): State<SharedState>, Path(name): Path<String>) -> ApiResult<StatusCode> {
     let path = resolve(&s.storage_path, &name)?;
     tokio::fs::remove_file(&path).await?;
+    s.forget_crc(&name);
     s.publish(SystemEvent::FileDeleted { name });
     Ok(StatusCode::NO_CONTENT)
 }
@@ -393,6 +441,20 @@ async fn add_text(State(s): State<SharedState>, Json(body): Json<NewText>) -> Ap
         timestamp: item.timestamp,
     });
     Ok(Json(item))
+}
+
+async fn delete_text(State(s): State<SharedState>, Path(id): Path<u64>) -> ApiResult<StatusCode> {
+    let removed = {
+        let mut history = s.text_history.write().unwrap();
+        let before = history.len();
+        history.retain(|t| t.id != id);
+        history.len() != before
+    };
+    if !removed {
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "not_found", "Text not found"));
+    }
+    s.publish(SystemEvent::TextDeleted { id });
+    Ok(StatusCode::NO_CONTENT)
 }
 
 // ───────────────────────────── SSE ─────────────────────────────

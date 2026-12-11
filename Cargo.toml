@@ -6,14 +6,16 @@ rust-version = "1.79"
 description = "Chuyển file nội bộ trong mạng LAN, 100% offline, một file thực thi duy nhất"
 
 [dependencies]
-axum = { version = "0.7", default-features = false, features = ["http1", "tokio", "json", "multipart"] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "fs", "io-util", "sync", "signal"] }
+axum = { version = "0.7", default-features = false, features = ["http1", "tokio", "json", "query", "multipart"] }
+bytes = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "fs", "io-util", "sync", "signal", "time"] }
 tokio-util = { version = "0.7", features = ["io"] }
 tokio-stream = { version = "0.1", features = ["sync"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 qrcode = { version = "0.14", default-features = false }
 if-addrs = "0.13"
+getrandom = "0.3"
 
 [profile.release]
 opt-level = 3

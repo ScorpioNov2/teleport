@@ -1,10 +1,15 @@
+mod auth;
+mod cleanup;
 mod config;
 mod handlers;
 mod i18n;
+mod mime;
 mod network;
+mod serve;
 mod state;
+mod zip;
 
-use std::{io, net::Ipv4Addr};
+use std::{io, net::{Ipv4Addr, SocketAddr}};
 
 use config::Config;
 use state::{is_temp_name, AppState};
@@ -46,7 +51,16 @@ async fn main() {
     let storage = std::path::absolute(&cfg.storage_dir).unwrap_or_else(|_| cfg.storage_dir.clone());
     remove_stale_temp_files(&storage).await;
 
-    let state = AppState::new(storage.clone(), cfg.max_text_history);
+    let pin = cfg.pin.as_deref().map(|p| if p.trim() == "auto" { auth::generate_pin() } else { p.trim().to_owned() });
+    let state = AppState::new(
+        storage.clone(),
+        cfg.max_text_history,
+        pin.clone().map(auth::Auth::new),
+        cfg.max_age_hours,
+    );
+    if let Some(hours) = cfg.max_age_hours {
+        cleanup::spawn(state.clone(), hours);
+    }
     let app = handlers::router(state);
 
     let (listener, port) = match bind_free_port(&cfg.host, cfg.port).await {
@@ -59,6 +73,11 @@ async fn main() {
 
     let ip = network::detect_lan_ip();
     let url = format!("http://{ip}:{port}");
+    // Mã QR kèm PIN để quét là vào thẳng; địa chỉ in ra cho người đọc thì không kèm PIN.
+    let qr_url = match &pin {
+        Some(p) => format!("{url}/?pin={}", handlers::percent_encode(p)),
+        None => url.clone(),
+    };
 
     println!();
     println!("  Teleport đang chạy");
@@ -67,11 +86,17 @@ async fn main() {
         println!("  Cổng {} đang bận, dùng cổng {port}", cfg.port);
     }
     println!();
-    match network::render_qr(&url, cfg.light_terminal) {
+    match network::render_qr(&qr_url, cfg.light_terminal) {
         Some(qr) => println!("{qr}"),
         None => println!("  (Không vẽ được mã QR)"),
     }
     println!("  Quét mã QR hoặc mở: {url}");
+    if let Some(p) = &pin {
+        println!("  Mã PIN: {p}   (mã QR đã kèm PIN)");
+    }
+    if let Some(h) = cfg.max_age_hours {
+        println!("  Tự động xóa file sau {h} giờ.");
+    }
     if ip == Ipv4Addr::LOCALHOST {
         println!("  Không tìm thấy mạng LAN. Chỉ truy cập được trên chính máy này.");
     }
@@ -80,7 +105,7 @@ async fn main() {
     // Các kết nối SSE không bao giờ tự đóng, nên thoát thẳng khi nhận Ctrl+C
     // thay vì chờ graceful shutdown.
     tokio::select! {
-        res = axum::serve(listener, app) => {
+        res = axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()) => {
             if let Err(e) = res {
                 eprintln!("Server dừng do lỗi: {e}");
                 std::process::exit(1);

@@ -47,7 +47,7 @@
       </div>
     </header>
 
-    <main>
+    <main id="main">
       <section class="send" aria-labelledby="h-send">
         <h2 id="h-send" data-i18n="send.title"></h2>
 
@@ -57,6 +57,47 @@
           <strong data-i18n="drop.title"></strong>
           <span class="hint" data-i18n="drop.hint"></span>
         </label>
+
+        <!-- Ghi âm: dùng MediaRecorder khi trình duyệt cho phép (HTTPS/localhost), không thì mở trình ghi âm/chọn file của thiết bị -->
+        <div class="send-tools">
+          <button type="button" class="btn" id="recBtn">
+            <svg data-icon="mic" aria-hidden="true"></svg>
+            <span data-i18n="rec.start"></span>
+          </button>
+          <input type="file" id="recFallback" class="sr-only" accept="audio/*" capture tabindex="-1" aria-hidden="true">
+          <p class="note" id="recNote" hidden data-i18n="rec.httpNote"></p>
+        </div>
+
+        <div class="recorder" id="recorder" hidden>
+          <div class="rec-live" id="recLive">
+            <span class="rec-dot" aria-hidden="true"></span>
+            <span id="recTime" role="timer">00:00</span>
+            <span class="rec-label" data-i18n="rec.recording"></span>
+            <div class="rec-actions">
+              <button type="button" class="btn" id="recCancel">
+                <svg data-icon="x" aria-hidden="true"></svg>
+                <span data-i18n="rec.cancel"></span>
+              </button>
+              <button type="button" class="btn primary" id="recStop">
+                <svg data-icon="stop" aria-hidden="true"></svg>
+                <span data-i18n="rec.stop"></span>
+              </button>
+            </div>
+          </div>
+          <div class="rec-done" id="recDone" hidden>
+            <audio id="recAudio" controls></audio>
+            <div class="rec-actions">
+              <button type="button" class="btn" id="recDiscard">
+                <svg data-icon="trash" aria-hidden="true"></svg>
+                <span data-i18n="rec.discard"></span>
+              </button>
+              <button type="button" class="btn primary" id="recSend">
+                <svg data-icon="send" aria-hidden="true"></svg>
+                <span data-i18n="text.send"></span>
+              </button>
+            </div>
+          </div>
+        </div>
 
         <ul class="uploads" id="uploads" aria-live="polite"></ul>
 
@@ -82,10 +123,55 @@
         <h3 data-i18n="shared.texts"></h3>
         <ul class="rows" id="textList"></ul>
 
-        <h3><span data-i18n="shared.files"></span> <span class="count" id="fileCount"></span></h3>
+        <div class="files-head">
+          <h3><span data-i18n="shared.files"></span> <span class="count" id="fileCount"></span></h3>
+          <a class="btn" id="zipBtn" href="/api/download-all" download="teleport.zip" hidden>
+            <svg data-icon="archive" aria-hidden="true"></svg>
+            <span data-i18n="files.downloadAll"></span>
+          </a>
+        </div>
+        <p class="note" id="expiry" hidden></p>
         <ul class="rows" id="fileList"></ul>
       </section>
     </main>
+
+    <!-- Màn hình nhập PIN (chỉ hiện khi máy chủ bật --pin). Thanh trên cùng vẫn dùng được để đổi ngôn ngữ/giao diện. -->
+    <section class="lock" id="lock" hidden aria-labelledby="lockTitle">
+      <span class="drop-icon"><svg data-icon="lock" aria-hidden="true"></svg></span>
+      <h2 id="lockTitle" data-i18n="lock.title"></h2>
+      <p data-i18n="lock.hint"></p>
+      <form id="lockForm">
+        <label class="sr-only" for="pinInput" data-i18n="lock.label"></label>
+        <input id="pinInput" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="64">
+        <p class="lock-error" id="lockError" role="alert"></p>
+        <button type="submit" class="btn primary" id="lockBtn">
+          <svg data-icon="lock" aria-hidden="true"></svg>
+          <span data-i18n="lock.submit"></span>
+        </button>
+      </form>
+    </section>
+  </div>
+
+  <!-- Xem trước file/văn bản -->
+  <div class="viewer" id="viewer" hidden tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="viewerTitle">
+    <div class="viewer-bar">
+      <div class="viewer-title">
+        <strong id="viewerTitle"></strong>
+        <span id="viewerMeta"></span>
+      </div>
+      <div class="viewer-actions" id="viewerActions"></div>
+      <button type="button" class="icon-btn" id="viewerClose" data-i18n-aria="preview.close" data-i18n-title="preview.close">
+        <svg data-icon="x" aria-hidden="true"></svg>
+      </button>
+    </div>
+    <div class="viewer-stage" id="viewerStage"></div>
+    <p class="viewer-count" id="viewerCount"></p>
+    <button type="button" class="viewer-nav prev" id="viewerPrev" data-i18n-aria="preview.prev" data-i18n-title="preview.prev">
+      <svg data-icon="chevron-left" aria-hidden="true"></svg>
+    </button>
+    <button type="button" class="viewer-nav next" id="viewerNext" data-i18n-aria="preview.next" data-i18n-title="preview.next">
+      <svg data-icon="chevron-right" aria-hidden="true"></svg>
+    </button>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

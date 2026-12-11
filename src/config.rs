@@ -12,6 +12,10 @@ pub struct Config {
     pub max_text_history: usize,
     /// Đảo màu mã QR (dùng khi terminal nền sáng).
     pub light_terminal: bool,
+    /// Mã PIN truy cập. `Some("auto")` = tự sinh 6 chữ số. `None` = không đặt PIN.
+    pub pin: Option<String>,
+    /// Tự xóa file cũ hơn số giờ này. `None` = không tự xóa.
+    pub max_age_hours: Option<f64>,
 }
 
 impl Default for Config {
@@ -22,6 +26,8 @@ impl Default for Config {
             storage_dir: PathBuf::from("./shared_files"),
             max_text_history: 50,
             light_terminal: false,
+            pin: std::env::var("LANDROP_PIN").ok().filter(|p| !p.trim().is_empty()),
+            max_age_hours: None,
         }
     }
 }
@@ -34,6 +40,9 @@ Cách dùng: teleport [TÙY CHỌN]
   -p, --port <PORT>     Cổng ưu tiên (mặc định 8080)
   -d, --dir <THƯ MỤC>   Thư mục lưu file (mặc định ./shared_files)
       --host <ĐỊA CHỈ>  Địa chỉ lắng nghe (mặc định 0.0.0.0)
+      --pin <MÃ|auto>   Bật mã PIN (4-64 ký tự). auto = tự sinh 6 chữ số.
+                        Cũng đọc được từ biến môi trường LANDROP_PIN
+      --max-age <GIỜ>   Tự động xóa file cũ hơn số giờ này (mặc định: tắt, vd. 24)
       --light-terminal  Đảo màu mã QR cho terminal nền sáng
   -h, --help            Hiện hướng dẫn này";
 
@@ -56,8 +65,22 @@ impl Config {
                 }
                 "-d" | "--dir" => cfg.storage_dir = PathBuf::from(next_value(&mut args, &arg)),
                 "--host" => cfg.host = next_value(&mut args, &arg),
+                "--pin" => cfg.pin = Some(next_value(&mut args, &arg)),
+                "--max-age" => {
+                    let v = next_value(&mut args, &arg);
+                    match v.parse::<f64>() {
+                        Ok(h) if h.is_finite() && h > 0.0 && h < 1.0e6 => cfg.max_age_hours = Some(h),
+                        _ => fail(&format!("Số giờ không hợp lệ: {v}")),
+                    }
+                }
                 "--light-terminal" => cfg.light_terminal = true,
                 other => fail(&format!("Tham số không nhận ra: {other}")),
+            }
+        }
+        if let Some(pin) = cfg.pin.as_deref() {
+            let len = pin.trim().chars().count();
+            if !(4..=64).contains(&len) {
+                fail("Mã PIN phải dài 4 đến 64 ký tự");
             }
         }
         cfg
