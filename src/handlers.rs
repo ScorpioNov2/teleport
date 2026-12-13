@@ -46,6 +46,7 @@ pub fn router(state: SharedState) -> Router {
         .route("/api/upload", post(upload).layer(DefaultBodyLimit::disable()))
         .route("/api/download/:name", get(download))
         .route("/api/download-all", get(serve::download_all))
+        .route("/api/download-selected", post(serve::download_selected))
         .route("/api/preview/:name", get(preview))
         .route("/api/files/:name", delete(delete_file))
         .route("/api/text", post(add_text))
@@ -57,7 +58,10 @@ pub fn router(state: SharedState) -> Router {
     Router::new()
         .route("/", get(index))
         .route("/style.css", get(|| asset("text/css; charset=utf-8", STYLE_CSS)))
-        .route("/app.js", get(|| asset("application/javascript; charset=utf-8", APP_JS)))
+        .route(
+            "/app.js",
+            get(|| asset("application/javascript; charset=utf-8", APP_JS)),
+        )
         .route("/api/locales", get(|| async { Json(i18n::list()) }))
         .route("/i18n/:code", get(locale))
         .route("/api/session", get(auth::session))
@@ -78,7 +82,12 @@ pub struct ApiError {
 
 impl ApiError {
     pub(crate) fn new(status: StatusCode, code: &'static str, message: impl Into<String>) -> Self {
-        Self { status, code, message: message.into(), retry_after: None }
+        Self {
+            status,
+            code,
+            message: message.into(),
+            retry_after: None,
+        }
     }
 
     pub(crate) fn with_retry_after(mut self, secs: u64) -> Self {
@@ -171,7 +180,11 @@ async fn init(State(s): State<SharedState>) -> ApiResult<Json<InitResponse>> {
     let files = list_files(&s.storage_path).await?;
     // Mới nhất lên đầu.
     let texts = s.text_history.read().unwrap().iter().rev().cloned().collect();
-    Ok(Json(InitResponse { files, texts, max_age_hours: s.max_age_hours }))
+    Ok(Json(InitResponse {
+        files,
+        texts,
+        max_age_hours: s.max_age_hours,
+    }))
 }
 
 pub(crate) fn mtime_secs(meta: &std::fs::Metadata) -> u64 {
@@ -190,12 +203,18 @@ pub(crate) async fn list_files(dir: &FsPath) -> io::Result<Vec<FileInfo>> {
         if !meta.is_file() {
             continue;
         }
-        let Some(name) = entry.file_name().to_str().map(str::to_owned) else { continue };
+        let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+            continue;
+        };
         if is_temp_name(&name) {
             continue;
         }
         let timestamp = mtime_secs(&meta);
-        out.push(FileInfo { name, size: meta.len(), timestamp });
+        out.push(FileInfo {
+            name,
+            size: meta.len(),
+            timestamp,
+        });
     }
     out.sort_by(|a, b| b.timestamp.cmp(&a.timestamp).then_with(|| a.name.cmp(&b.name)));
     Ok(out)
@@ -240,8 +259,8 @@ fn sanitize_filename(raw: &str) -> String {
     }
 
     const RESERVED: &[&str] = &[
-        "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
-        "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+        "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1",
+        "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
     ];
     let stem_upper = name.split('.').next().unwrap_or("").to_uppercase();
     if RESERVED.contains(&stem_upper.as_str()) {
@@ -261,7 +280,11 @@ pub(crate) fn resolve(storage: &FsPath, name: &str) -> ApiResult<PathBuf> {
         || is_temp_name(name)
         || !single_component;
     if bad {
-        return Err(ApiError::new(StatusCode::BAD_REQUEST, "invalid_name", "Invalid file name"));
+        return Err(ApiError::new(
+            StatusCode::BAD_REQUEST,
+            "invalid_name",
+            "Invalid file name",
+        ));
     }
     Ok(storage.join(name))
 }
@@ -310,25 +333,34 @@ struct UploadResponse {
 async fn upload(State(s): State<SharedState>, mut multipart: Multipart) -> ApiResult<Json<UploadResponse>> {
     let mut saved = Vec::new();
 
-    while let Some(mut field) = multipart
-        .next_field()
-        .await
-        .map_err(|e| ApiError::new(StatusCode::BAD_REQUEST, "bad_upload", format!("Invalid upload data: {e}")))?
-    {
-        let Some(raw_name) = field.file_name().map(str::to_owned) else { continue };
+    while let Some(mut field) = multipart.next_field().await.map_err(|e| {
+        ApiError::new(
+            StatusCode::BAD_REQUEST,
+            "bad_upload",
+            format!("Invalid upload data: {e}"),
+        )
+    })? {
+        let Some(raw_name) = field.file_name().map(str::to_owned) else {
+            continue;
+        };
         let wanted = sanitize_filename(&raw_name);
 
         // Ghi từng chunk xuống file tạm; RAM không phụ thuộc kích thước file.
         let tmp = s.next_temp_path();
-        let mut guard = TempGuard { path: tmp.clone(), armed: true };
+        let mut guard = TempGuard {
+            path: tmp.clone(),
+            armed: true,
+        };
         let mut file = File::create(&tmp).await?;
         let mut size = 0u64;
         let mut crc = Crc32::new();
-        while let Some(chunk) = field
-            .chunk()
-            .await
-            .map_err(|e| ApiError::new(StatusCode::BAD_REQUEST, "bad_upload", format!("Upload interrupted: {e}")))?
-        {
+        while let Some(chunk) = field.chunk().await.map_err(|e| {
+            ApiError::new(
+                StatusCode::BAD_REQUEST,
+                "bad_upload",
+                format!("Upload interrupted: {e}"),
+            )
+        })? {
             file.write_all(&chunk).await?;
             size += chunk.len() as u64;
             crc.update(&chunk);
@@ -350,7 +382,11 @@ async fn upload(State(s): State<SharedState>, mut multipart: Multipart) -> ApiRe
             s.cache_crc(&final_name, size, mtime_secs(&meta), crc.finish());
         }
 
-        let info = FileInfo { name: final_name, size, timestamp: now_secs() };
+        let info = FileInfo {
+            name: final_name,
+            size,
+            timestamp: now_secs(),
+        };
         s.publish(SystemEvent::FileAdded {
             name: info.name.clone(),
             size: info.size,
@@ -360,7 +396,11 @@ async fn upload(State(s): State<SharedState>, mut multipart: Multipart) -> ApiRe
     }
 
     if saved.is_empty() {
-        return Err(ApiError::new(StatusCode::BAD_REQUEST, "no_files", "No file was uploaded"));
+        return Err(ApiError::new(
+            StatusCode::BAD_REQUEST,
+            "no_files",
+            "No file was uploaded",
+        ));
     }
     Ok(Json(UploadResponse { files: saved }))
 }
@@ -385,7 +425,10 @@ pub(crate) fn content_disposition(name: &str, inline: bool) -> HeaderValue {
         .map(|c| if matches!(c, '"' | '\\' | '%') { '_' } else { c })
         .collect();
     let kind = if inline { "inline" } else { "attachment" };
-    let value = format!("{kind}; filename=\"{fallback}\"; filename*=UTF-8''{}", percent_encode(name));
+    let value = format!(
+        "{kind}; filename=\"{fallback}\"; filename*=UTF-8''{}",
+        percent_encode(name)
+    );
     HeaderValue::from_str(&value).unwrap_or_else(|_| HeaderValue::from_static("attachment"))
 }
 
@@ -427,7 +470,11 @@ async fn add_text(State(s): State<SharedState>, Json(body): Json<NewText>) -> Ap
         ));
     }
 
-    let item = TextItem { id: s.next_text_id(), content: content.to_owned(), timestamp: now_secs() };
+    let item = TextItem {
+        id: s.next_text_id(),
+        content: content.to_owned(),
+        timestamp: now_secs(),
+    };
     {
         let mut history = s.text_history.write().unwrap();
         history.push_back(item.clone());

@@ -29,7 +29,10 @@ pub fn preview_for(name: &str) -> Option<Preview> {
         "ico" => p("image/x-icon"),
         "heic" => p("image/heic"),
         "heif" => p("image/heif"),
-        "svg" => Some(Preview { mime: "image/svg+xml", sandbox: true }),
+        "svg" => Some(Preview {
+            mime: "image/svg+xml",
+            sandbox: true,
+        }),
         // video
         "mp4" | "m4v" => p("video/mp4"),
         "mov" => p("video/quicktime"),
@@ -47,10 +50,10 @@ pub fn preview_for(name: &str) -> Option<Preview> {
         // tài liệu
         "pdf" => p("application/pdf"),
         // văn bản và mã nguồn, luôn trả về text/plain
-        "txt" | "md" | "markdown" | "json" | "csv" | "tsv" | "log" | "xml" | "html" | "htm" | "css" | "js"
-        | "mjs" | "ts" | "tsx" | "jsx" | "rs" | "py" | "c" | "h" | "cpp" | "hpp" | "cs" | "java" | "go" | "rb"
-        | "php" | "sh" | "bat" | "ps1" | "yml" | "yaml" | "toml" | "ini" | "conf" | "cfg" | "sql" | "tex"
-        | "srt" | "vtt" | "diff" | "patch" | "env" | "gitignore" | "kt" | "swift" | "lua" => p(TEXT),
+        "txt" | "md" | "markdown" | "json" | "csv" | "tsv" | "log" | "xml" | "html" | "htm" | "css" | "js" | "mjs"
+        | "ts" | "tsx" | "jsx" | "rs" | "py" | "c" | "h" | "cpp" | "hpp" | "cs" | "java" | "go" | "rb" | "php"
+        | "sh" | "bat" | "ps1" | "yml" | "yaml" | "toml" | "ini" | "conf" | "cfg" | "sql" | "tex" | "srt" | "vtt"
+        | "diff" | "patch" | "env" | "gitignore" | "kt" | "swift" | "lua" => p(TEXT),
         _ => None,
     }
 }

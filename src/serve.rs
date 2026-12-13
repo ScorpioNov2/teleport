@@ -2,12 +2,12 @@
 
 use std::{
     io::{self, SeekFrom},
-    path::{Path as FsPath, PathBuf},
+    path::Path as FsPath,
 };
 
 use axum::{
     body::{Body, Bytes},
-    extract::State,
+    extract::{Form, State},
     http::{header, HeaderMap, StatusCode},
     response::Response,
 };
@@ -52,7 +52,9 @@ pub fn parse_range(header: Option<&str>, size: u64) -> RangeSpec {
     if spec.contains(',') || size == 0 {
         return RangeSpec::Full;
     }
-    let Some((a, b)) = spec.split_once('-') else { return RangeSpec::Full };
+    let Some((a, b)) = spec.split_once('-') else {
+        return RangeSpec::Full;
+    };
     let (a, b) = (a.trim(), b.trim());
 
     if a.is_empty() {
@@ -63,7 +65,9 @@ pub fn parse_range(header: Option<&str>, size: u64) -> RangeSpec {
             Err(_) => RangeSpec::Full,
         };
     }
-    let Ok(start) = a.parse::<u64>() else { return RangeSpec::Full };
+    let Ok(start) = a.parse::<u64>() else {
+        return RangeSpec::Full;
+    };
     if start >= size {
         return RangeSpec::Unsatisfiable;
     }
@@ -105,7 +109,10 @@ pub async fn serve_file(s: &SharedState, name: &str, headers: &HeaderMap, mode: 
     let mut res = Response::builder()
         .header(header::ACCEPT_RANGES, "bytes")
         .header(header::CONTENT_TYPE, mime_type)
-        .header(header::CONTENT_DISPOSITION, content_disposition(name, mode == Mode::Preview))
+        .header(
+            header::CONTENT_DISPOSITION,
+            content_disposition(name, mode == Mode::Preview),
+        )
         .header(header::CACHE_CONTROL, "no-cache")
         .header("X-Content-Type-Options", "nosniff");
     if mode == Mode::Preview {
@@ -113,7 +120,10 @@ pub async fn serve_file(s: &SharedState, name: &str, headers: &HeaderMap, mode: 
     }
     if sandbox {
         // Dù ai đó mở thẳng URL của file SVG, script trong đó cũng không chạy được.
-        res = res.header("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'");
+        res = res.header(
+            "Content-Security-Policy",
+            "sandbox; default-src 'none'; style-src 'unsafe-inline'",
+        );
     }
 
     let built = match range {
@@ -158,6 +168,29 @@ async fn file_crc(path: &FsPath) -> io::Result<(u32, u64)> {
 /// `GET /api/download-all`: gộp mọi file đang chia sẻ thành một ZIP, gửi theo luồng.
 pub async fn download_all(State(s): State<SharedState>) -> ApiResult<Response> {
     let infos = list_files(&s.storage_path).await?;
+    zip_response(&s, infos).await
+}
+
+/// `POST /api/download-selected` (form, nhiều trường `name`): ZIP chỉ gồm các file được chọn.
+/// Dùng POST thay vì GET để chọn hàng trăm file cũng không vướng giới hạn độ dài URL.
+pub async fn download_selected(
+    State(s): State<SharedState>,
+    Form(fields): Form<Vec<(String, String)>>,
+) -> ApiResult<Response> {
+    let wanted: std::collections::HashSet<&str> = fields
+        .iter()
+        .filter(|(k, _)| k == "name")
+        .map(|(_, v)| v.as_str())
+        .collect();
+    let infos: Vec<_> = list_files(&s.storage_path)
+        .await?
+        .into_iter()
+        .filter(|f| wanted.contains(f.name.as_str())) // tên lạ bị bỏ qua, nên không thể trỏ ra ngoài thư mục
+        .collect();
+    zip_response(&s, infos).await
+}
+
+async fn zip_response(s: &SharedState, infos: Vec<crate::state::FileInfo>) -> ApiResult<Response> {
     let mut entries = Vec::with_capacity(infos.len());
     for f in &infos {
         // File vừa upload đã có CRC trong bộ nhớ đệm; file chép tay vào thư mục thì tính một lần rồi nhớ lại.
@@ -172,10 +205,19 @@ pub async fn download_all(State(s): State<SharedState>) -> ApiResult<Response> {
                 Err(e) => return Err(e.into()),
             },
         };
-        entries.push(ZipEntry { name: f.name.clone(), size, mtime: f.timestamp, crc });
+        entries.push(ZipEntry {
+            name: f.name.clone(),
+            size,
+            mtime: f.timestamp,
+            crc,
+        });
     }
     if entries.is_empty() {
-        return Err(ApiError::new(StatusCode::NOT_FOUND, "not_found", "No files to download"));
+        return Err(ApiError::new(
+            StatusCode::NOT_FOUND,
+            "not_found",
+            "No files to download",
+        ));
     }
 
     let plan = ZipPlan::new(entries, ZIP64_LIMIT);
@@ -198,7 +240,7 @@ pub async fn download_all(State(s): State<SharedState>) -> ApiResult<Response> {
         .expect("header hợp lệ"))
 }
 
-async fn write_zip(plan: &ZipPlan, dir: &PathBuf, tx: &mpsc::Sender<io::Result<Bytes>>) -> io::Result<()> {
+async fn write_zip(plan: &ZipPlan, dir: &FsPath, tx: &mpsc::Sender<io::Result<Bytes>>) -> io::Result<()> {
     for i in 0..plan.len() {
         let e = plan.entry(i);
         if tx.send(Ok(Bytes::from(plan.local_header(i)))).await.is_err() {

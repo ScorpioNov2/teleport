@@ -1,0 +1,14 @@
+# Tự động mở pull request khi có phiên bản mới của các GitHub Action và thư viện Rust.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      rust-deps:
+        patterns: ["*"]

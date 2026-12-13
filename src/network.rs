@@ -6,13 +6,27 @@ use qrcode::{render::unicode, QrCode};
 fn is_virtual_name(name: &str) -> bool {
     let n = name.to_lowercase();
     const PREFIX: &[&str] = &[
-        "lo", "tun", "tap", "utun", "wg", "zt", "veth", "br-", "docker", "virbr", "vmnet", "vboxnet",
-        "ppp", "awdl", "llw", "ham",
+        "lo", "tun", "tap", "utun", "wg", "zt", "veth", "br-", "docker", "virbr", "vmnet", "vboxnet", "ppp", "awdl",
+        "llw", "ham",
     ];
     const CONTAINS: &[&str] = &[
-        "docker", "vethernet", "vmware", "virtualbox", "vbox", "hyper-v", "wsl", "tailscale",
-        "zerotier", "wireguard", "openvpn", "tap-windows", "nordlynx", "loopback", "pseudo",
-        "vpn", "tunnel",
+        "docker",
+        "vethernet",
+        "vmware",
+        "virtualbox",
+        "vbox",
+        "hyper-v",
+        "wsl",
+        "tailscale",
+        "zerotier",
+        "wireguard",
+        "openvpn",
+        "tap-windows",
+        "nordlynx",
+        "loopback",
+        "pseudo",
+        "vpn",
+        "tunnel",
     ];
     PREFIX.iter().any(|p| n.starts_with(p)) || CONTAINS.iter().any(|c| n.contains(c))
 }
@@ -38,7 +52,9 @@ fn score(ip: Ipv4Addr) -> u8 {
 /// `connect` trên UDP chỉ chọn tuyến đường, không gửi gói tin nào.
 fn route_ip() -> Option<Ipv4Addr> {
     for target in ["192.168.1.1:80", "10.255.255.255:1"] {
-        let Ok(sock) = UdpSocket::bind("0.0.0.0:0") else { continue };
+        let Ok(sock) = UdpSocket::bind("0.0.0.0:0") else {
+            continue;
+        };
         if sock.connect(target).is_err() {
             continue;
         }

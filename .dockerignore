@@ -1,0 +1,5 @@
+target/
+vendor/
+shared_files/
+.git/
+.github/
