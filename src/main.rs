@@ -9,7 +9,10 @@ mod serve;
 mod state;
 mod zip;
 
-use std::{io, net::{Ipv4Addr, SocketAddr}};
+use std::{
+    io,
+    net::{Ipv4Addr, SocketAddr},
+};
 
 use config::Config;
 use state::{is_temp_name, AppState};
@@ -30,7 +33,9 @@ async fn bind_free_port(host: &str, start: u16) -> io::Result<(TcpListener, u16)
 
 /// Dọn các file tạm còn sót lại từ lần chạy trước (nếu máy bị tắt đột ngột).
 async fn remove_stale_temp_files(dir: &std::path::Path) {
-    let Ok(mut rd) = tokio::fs::read_dir(dir).await else { return };
+    let Ok(mut rd) = tokio::fs::read_dir(dir).await else {
+        return;
+    };
     while let Ok(Some(entry)) = rd.next_entry().await {
         if let Some(name) = entry.file_name().to_str() {
             if is_temp_name(name) {
@@ -51,7 +56,13 @@ async fn main() {
     let storage = std::path::absolute(&cfg.storage_dir).unwrap_or_else(|_| cfg.storage_dir.clone());
     remove_stale_temp_files(&storage).await;
 
-    let pin = cfg.pin.as_deref().map(|p| if p.trim() == "auto" { auth::generate_pin() } else { p.trim().to_owned() });
+    let pin = cfg.pin.as_deref().map(|p| {
+        if p.trim() == "auto" {
+            auth::generate_pin()
+        } else {
+            p.trim().to_owned()
+        }
+    });
     let state = AppState::new(
         storage.clone(),
         cfg.max_text_history,
@@ -71,7 +82,7 @@ async fn main() {
         }
     };
 
-    let ip = network::detect_lan_ip();
+    let ip = cfg.ip.unwrap_or_else(network::detect_lan_ip);
     let url = format!("http://{ip}:{port}");
     // Mã QR kèm PIN để quét là vào thẳng; địa chỉ in ra cho người đọc thì không kèm PIN.
     let qr_url = match &pin {

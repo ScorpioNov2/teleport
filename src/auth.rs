@@ -74,8 +74,10 @@ impl From<LoginError> for ApiError {
     fn from(e: LoginError) -> Self {
         match e {
             LoginError::Wrong => ApiError::new(StatusCode::UNAUTHORIZED, "pin_wrong", "Wrong PIN"),
-            LoginError::Locked(secs) => ApiError::new(StatusCode::TOO_MANY_REQUESTS, "too_many_attempts", "Too many attempts")
-                .with_retry_after(secs),
+            LoginError::Locked(secs) => {
+                ApiError::new(StatusCode::TOO_MANY_REQUESTS, "too_many_attempts", "Too many attempts")
+                    .with_retry_after(secs)
+            }
         }
     }
 }

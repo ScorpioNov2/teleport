@@ -131,6 +131,47 @@
           </a>
         </div>
         <p class="note" id="expiry" hidden></p>
+
+        <!-- Tìm kiếm, lọc theo loại, sắp xếp, chọn nhiều -->
+        <div class="filebar" id="fileBar" hidden>
+          <label class="search">
+            <svg data-icon="search" aria-hidden="true"></svg>
+            <input type="search" id="searchInput" data-i18n-placeholder="files.search" data-i18n-aria="files.search"
+                   autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+            <button type="button" class="icon-btn clear" id="searchClear" hidden data-i18n-aria="files.searchClear" data-i18n-title="files.searchClear">
+              <svg data-icon="x" aria-hidden="true"></svg>
+            </button>
+          </label>
+
+          <div class="chips" id="chips" role="group" data-i18n-aria="filter.label">
+            <button type="button" class="chip" data-kind="all" aria-pressed="true"><span data-i18n="filter.all"></span><span class="n"></span></button>
+            <button type="button" class="chip" data-kind="image" aria-pressed="false"><span data-i18n="filter.image"></span><span class="n"></span></button>
+            <button type="button" class="chip" data-kind="video" aria-pressed="false"><span data-i18n="filter.video"></span><span class="n"></span></button>
+            <button type="button" class="chip" data-kind="audio" aria-pressed="false"><span data-i18n="filter.audio"></span><span class="n"></span></button>
+            <button type="button" class="chip" data-kind="doc" aria-pressed="false"><span data-i18n="filter.doc"></span><span class="n"></span></button>
+            <button type="button" class="chip" data-kind="other" aria-pressed="false"><span data-i18n="filter.other"></span><span class="n"></span></button>
+          </div>
+
+          <div class="filebar-row">
+            <label class="check">
+              <input type="checkbox" id="selectAll">
+              <span class="box"><svg class="i-check" data-icon="check" aria-hidden="true"></svg><svg class="i-minus" data-icon="minus" aria-hidden="true"></svg></span>
+              <span data-i18n="select.all"></span>
+            </label>
+            <label class="sort">
+              <svg data-icon="sort" aria-hidden="true"></svg>
+              <select id="sortSelect" data-i18n-aria="sort.label" data-i18n-title="sort.label"></select>
+            </label>
+          </div>
+
+          <div class="selbar" id="selBar" hidden>
+            <span id="selCount"></span>
+            <button type="button" class="btn" id="selZip"><svg data-icon="archive" aria-hidden="true"></svg><span data-i18n="select.download"></span></button>
+            <button type="button" class="btn danger" id="selDelete"><svg data-icon="trash" aria-hidden="true"></svg><span data-i18n="select.delete"></span></button>
+            <button type="button" class="btn" id="selClear"><svg data-icon="x" aria-hidden="true"></svg><span data-i18n="select.clear"></span></button>
+          </div>
+        </div>
+
         <ul class="rows" id="fileList"></ul>
       </section>
     </main>
@@ -165,6 +206,12 @@
       </button>
     </div>
     <div class="viewer-stage" id="viewerStage"></div>
+    <div class="viewer-zoom" id="viewerZoom" hidden role="group" data-i18n-aria="zoom.label">
+      <button type="button" class="vz-btn" id="zoomOut" data-i18n-aria="zoom.out" data-i18n-title="zoom.out"><svg data-icon="minus" aria-hidden="true"></svg></button>
+      <button type="button" class="vz-label" id="zoomLabel" data-i18n-aria="zoom.actual" data-i18n-title="zoom.actual">100%</button>
+      <button type="button" class="vz-btn" id="zoomIn" data-i18n-aria="zoom.in" data-i18n-title="zoom.in"><svg data-icon="plus" aria-hidden="true"></svg></button>
+      <button type="button" class="vz-btn" id="zoomFit" data-i18n-aria="zoom.fit" data-i18n-title="zoom.fit"><svg data-icon="fit" aria-hidden="true"></svg></button>
+    </div>
     <p class="viewer-count" id="viewerCount"></p>
     <button type="button" class="viewer-nav prev" id="viewerPrev" data-i18n-aria="preview.prev" data-i18n-title="preview.prev">
       <svg data-icon="chevron-left" aria-hidden="true"></svg>
@@ -172,6 +219,19 @@
     <button type="button" class="viewer-nav next" id="viewerNext" data-i18n-aria="preview.next" data-i18n-title="preview.next">
       <svg data-icon="chevron-right" aria-hidden="true"></svg>
     </button>
+  </div>
+
+  <!-- Hộp thoại xác nhận tự chế (thay cho confirm() của trình duyệt) -->
+  <div class="dialog-backdrop" id="dialog" hidden>
+    <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dialogTitle" aria-describedby="dialogMsg" tabindex="-1">
+      <span class="dialog-icon"><svg id="dialogIcon" data-icon="alert" aria-hidden="true"></svg></span>
+      <h2 id="dialogTitle"></h2>
+      <p id="dialogMsg"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="dialogCancel"><span data-i18n="dialog.cancel"></span></button>
+        <button type="button" class="btn danger-solid" id="dialogOk"><svg data-icon="trash" aria-hidden="true"></svg><span id="dialogOkText"></span></button>
+      </div>
+    </div>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

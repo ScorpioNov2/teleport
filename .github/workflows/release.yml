@@ -1,0 +1,134 @@
+# Phát hành: gắn tag dạng v0.2.0 rồi push là mọi thứ tự chạy:
+#   1. kiểm tra tag khớp với version trong Cargo.toml
+#   2. build cho Linux (x86_64, ARM64), Windows, macOS (Intel, Apple Silicon)
+#   3. tạo GitHub Release kèm file nén và SHA256SUMS
+#   4. đẩy image Docker đa kiến trúc lên GitHub Packages (ghcr.io)
+# Bấm "Run workflow" thủ công thì chỉ build và giữ lại Artifacts, KHÔNG phát hành (để chạy thử).
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false # không bao giờ hủy giữa chừng một đợt phát hành
+
+jobs:
+  verify:
+    name: Kiểm tra phiên bản
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        shell: bash
+        run: |
+          set -euo pipefail
+          CARGO_VERSION=$(grep -m1 '^version' Cargo.toml | cut -d '"' -f2)
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "${GITHUB_REF_NAME#v}" != "$CARGO_VERSION" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME không khớp version $CARGO_VERSION trong Cargo.toml. Sửa Cargo.toml rồi tạo lại tag."
+            exit 1
+          fi
+          echo "version=$CARGO_VERSION" >> "$GITHUB_OUTPUT"
+          if [[ "$CARGO_VERSION" == *-* ]]; then echo "prerelease=true" >> "$GITHUB_OUTPUT"; else echo "prerelease=false" >> "$GITHUB_OUTPUT"; fi
+
+  build:
+    name: Build
+    needs: verify
+    uses: ./.github/workflows/build.yml
+
+  release:
+    name: GitHub Release
+    needs: [verify, build]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # cần để tạo Release và tải file lên
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: teleport-*
+          path: dist
+          merge-multiple: true
+
+      - name: Tạo SHA256SUMS
+        working-directory: dist
+        run: sha256sum teleport-* | tee SHA256SUMS
+
+      - name: Tạo (hoặc cập nhật) Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          PRERELEASE: ${{ needs.verify.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            # Chạy lại workflow: chỉ ghi đè file, giữ nguyên phần ghi chú đã viết tay (nếu có)
+            gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            flags=(--generate-notes --verify-tag --title "Teleport v${VERSION}")
+            if [[ "$PRERELEASE" == "true" ]]; then flags+=(--prerelease); fi
+            gh release create "$TAG" dist/* "${flags[@]}" --repo "$GITHUB_REPOSITORY"
+          fi
+
+  docker:
+    name: Docker (GitHub Packages)
+    needs: [verify, build]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # cần để đẩy image lên ghcr.io
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: teleport-*-linux-musl
+          path: artifacts
+          merge-multiple: true
+
+      # Image dùng lại đúng file Linux tĩnh đã build và chạy thử ở trên, không biên dịch lại.
+      - name: Giải nén file thực thi cho từng kiến trúc
+        run: |
+          set -euo pipefail
+          for pair in "amd64:x86_64" "arm64:aarch64"; do
+            arch="${pair%%:*}"; triple="${pair##*:}"
+            mkdir -p "docker/bin/${arch}" "tmp/${arch}"
+            tar -xzf artifacts/teleport-v*-"${triple}"-unknown-linux-musl.tar.gz -C "tmp/${arch}"
+            cp tmp/"${arch}"/*/teleport "docker/bin/${arch}/teleport"
+          done
+          ls -l docker/bin/*/teleport
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}},enable=${{ needs.verify.outputs.prerelease == 'false' }}
+            type=raw,value=latest,enable=${{ needs.verify.outputs.prerelease == 'false' }}
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

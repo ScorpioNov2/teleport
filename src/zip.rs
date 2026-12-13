@@ -152,7 +152,12 @@ impl ZipPlan {
             let big_offset = offset >= limit;
             let header_len = 30 + e.name.len() as u64 + if big_sizes { 20 } else { 0 };
             let next = offset + header_len + e.size;
-            items.push(Planned { e, offset, big_sizes, big_offset });
+            items.push(Planned {
+                e,
+                offset,
+                big_sizes,
+                big_offset,
+            });
             offset = next;
         }
         let cd_offset = offset;
@@ -302,7 +307,9 @@ mod tests {
             }
             !c
         }
-        let data: Vec<u8> = (0..5003u32).map(|i| (i.wrapping_mul(2_654_435_761) >> 13) as u8).collect();
+        let data: Vec<u8> = (0..5003u32)
+            .map(|i| (i.wrapping_mul(2_654_435_761) >> 13) as u8)
+            .collect();
         let mut whole = Crc32::new();
         whole.update(&data);
         let mut parts = Crc32::new();
@@ -335,7 +342,15 @@ mod tests {
                 let data: Vec<u8> = (0..(i * 1000) as u32).map(|x| (x % 251) as u8).collect();
                 let mut c = Crc32::new();
                 c.update(&data);
-                (ZipEntry { name: (*name).into(), size: data.len() as u64, mtime: 1_796_895_044, crc: c.finish() }, data)
+                (
+                    ZipEntry {
+                        name: (*name).into(),
+                        size: data.len() as u64,
+                        mtime: 1_796_895_044,
+                        crc: c.finish(),
+                    },
+                    data,
+                )
             })
             .collect()
     }
@@ -371,10 +386,12 @@ mod tests {
         assert!(has(&plain, 0x0605_4b50) && has(&big, 0x0605_4b50));
     }
 
-    /// Ghi ZIP ra đĩa để đối chiếu bằng công cụ bên ngoài (unzip, python): `LANDROP_TEST_OUT=/tmp/x cargo test`.
+    /// Ghi ZIP ra đĩa để đối chiếu bằng công cụ bên ngoài (unzip, python): `TELEPORT_TEST_OUT=/tmp/x cargo test`.
     #[test]
     fn write_samples_for_external_validation() {
-        let Ok(dir) = std::env::var("LANDROP_TEST_OUT") else { return };
+        let Ok(dir) = std::env::var("TELEPORT_TEST_OUT") else {
+            return;
+        };
         std::fs::create_dir_all(&dir).unwrap();
         for (name, limit) in [("plain.zip", ZIP64_LIMIT), ("zip64.zip", 0), ("mixed.zip", 1500)] {
             std::fs::write(format!("{dir}/{name}"), build(limit).0).unwrap();

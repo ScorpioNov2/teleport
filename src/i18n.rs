@@ -3,8 +3,10 @@ use serde_json::{json, Value};
 /// Danh sách ngôn ngữ giao diện, nhúng thẳng vào file thực thi.
 ///
 /// Thêm ngôn ngữ mới chỉ cần 2 bước:
-///   1. Tạo `assets/i18n/<mã>.json` (sao chép `en.json`, đổi `_name` và dịch các giá trị).
-///   2. Thêm một dòng vào bảng dưới đây.
+///
+/// 1. Tạo `assets/i18n/<mã>.json` (sao chép `en.json`, đổi `_name` và dịch các giá trị).
+/// 2. Thêm một dòng vào bảng dưới đây.
+///
 /// Lệnh `cargo test` sẽ báo nếu file dịch thiếu hoặc thừa khóa so với `en.json`.
 pub const LOCALES: &[(&str, &str)] = &[
     ("en", include_str!("../assets/i18n/en.json")),
@@ -59,7 +61,10 @@ mod tests {
             let v: Value = serde_json::from_str(raw).unwrap();
             assert!(v.get("_name").and_then(Value::as_str).is_some(), "[{code}] thiếu _name");
             for (k, val) in v.as_object().unwrap() {
-                assert!(val.as_str().map_or(false, |s| !s.is_empty()), "[{code}] giá trị rỗng: {k}");
+                assert!(
+                    val.as_str().is_some_and(|s| !s.is_empty()),
+                    "[{code}] giá trị rỗng: {k}"
+                );
             }
         }
     }

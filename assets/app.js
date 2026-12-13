@@ -48,6 +48,11 @@
     'chevron-left':  'M15 6l-6 6 6 6',
     'chevron-right': 'M9 6l6 6-6 6',
     x:        'M6 6l12 12M18 6 6 18',
+    plus:     'M12 5v14M5 12h14',
+    minus:    'M5 12h14',
+    fit:      'M4 9V5a1 1 0 0 1 1-1h4M20 9V5a1 1 0 0 0-1-1h-4M4 15v4a1 1 0 0 0 1 1h4M20 15v4a1 1 0 0 1-1 1h-4',
+    search:   'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
+    sort:     'M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3',
     alert:    'M12 8v5M12 16.5h.01M10.3 4.2 2.9 17a2 2 0 0 0 1.7 3h14.8a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z',
   };
 
@@ -114,6 +119,7 @@
     document.querySelectorAll('[data-i18n-title]').forEach((el) => { el.title = t(el.dataset.i18nTitle); });
     $('langCode').textContent = lang.toUpperCase();
     $('langSelect').value = lang;
+    buildSortOptions();
     applyTheme();
     setConn(connState);
     renderExpiry();
@@ -327,7 +333,90 @@
   }
 
   // ═══════════════════════════ Hiển thị danh sách ═══════════════════════════
-  const sortedFiles = () => [...files.values()].sort((a, b) => b.timestamp - a.timestamp || a.name.localeCompare(b.name));
+  // ── Hộp thoại xác nhận tự chế (thay cho confirm() của trình duyệt) ──
+  const dlg = { el: $('dialog'), resolve: null, opener: null };
+
+  // `opener`: nút đã kích hoạt hộp thoại; truyền rõ ràng vì Safari/Firefox macOS không focus nút khi bấm chuột.
+  function confirmDialog({ title, message, confirmLabel, danger = true, opener = null }) {
+    return new Promise((resolve) => {
+      if (dlg.resolve) closeDialog(false);
+      dlg.resolve = resolve;
+      dlg.opener = opener || document.activeElement;
+      $('dialogTitle').textContent = title;
+      $('dialogMsg').textContent = message;
+      $('dialogOkText').textContent = confirmLabel;
+      $('dialogOk').classList.toggle('danger-solid', danger);
+      $('dialogOk').classList.toggle('primary', !danger);
+      dlg.el.hidden = false;
+      document.documentElement.classList.add('dialog-open');
+      $('dialogCancel').focus(); // với thao tác xóa, tiêu điểm mặc định ở "Hủy" cho an toàn
+    });
+  }
+
+  function closeDialog(result) {
+    if (!dlg.resolve) return;
+    const done = dlg.resolve;
+    dlg.resolve = null;
+    dlg.el.hidden = true;
+    document.documentElement.classList.remove('dialog-open');
+    const o = dlg.opener;
+    dlg.opener = null;
+    if (o && o.isConnected) o.focus();
+    done(result);
+  }
+
+  $('dialogOk').addEventListener('click', () => closeDialog(true));
+  $('dialogCancel').addEventListener('click', () => closeDialog(false));
+  dlg.el.addEventListener('click', (e) => { if (e.target === dlg.el) closeDialog(false); });
+  // Bắt phím ở pha capture để khung xem trước phía dưới không nhận Esc/mũi tên khi popup đang mở.
+  document.addEventListener('keydown', (e) => {
+    if (dlg.el.hidden) return;
+    e.stopImmediatePropagation();
+    if (e.key === 'Escape') { e.preventDefault(); closeDialog(false); }
+    else if (e.key === 'Tab') { // giữ tiêu điểm trong hộp thoại
+      e.preventDefault();
+      const order = [$('dialogCancel'), $('dialogOk')];
+      const i = order.indexOf(document.activeElement);
+      order[(i + (e.shiftKey ? -1 : 1) + order.length) % order.length].focus();
+    }
+  }, true);
+
+  // ── Tìm kiếm / lọc theo loại / sắp xếp / chọn nhiều (áp dụng cho danh sách file) ──
+  const SORTS = ['date-desc', 'date-asc', 'name-asc', 'name-desc', 'type', 'size-desc', 'size-asc'];
+  const GROUP = { image: 'image', video: 'video', audio: 'audio', pdf: 'doc', text: 'doc', other: 'other' };
+  const GROUP_ORDER = ['image', 'video', 'audio', 'doc', 'other'];
+  const selected = new Set();
+  let query = '';
+  let kindFilter = 'all';
+  let sortKey = SORTS.includes(store.get('ld-sort')) ? store.get('ld-sort') : 'date-desc';
+  let shownNames = []; // tên các file đang hiển thị, đúng thứ tự trên màn hình
+
+  const extOf = (n) => { const i = n.lastIndexOf('.'); return i > 0 ? n.slice(i + 1).toLowerCase() : ''; };
+  // Bỏ dấu để gõ "bao cao" vẫn tìm ra "Báo cáo".
+  const norm = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase();
+
+  function compareFiles(a, b) {
+    const byName = (x, y) => x.name.localeCompare(y.name, lang, { numeric: true, sensitivity: 'base' });
+    switch (sortKey) {
+      case 'date-asc': return a.timestamp - b.timestamp || byName(a, b);
+      case 'name-asc': return byName(a, b);
+      case 'name-desc': return byName(b, a);
+      case 'size-desc': return b.size - a.size || byName(a, b);
+      case 'size-asc': return a.size - b.size || byName(a, b);
+      case 'type': {
+        const ga = GROUP_ORDER.indexOf(GROUP[kindOf(a.name)]);
+        const gb = GROUP_ORDER.indexOf(GROUP[kindOf(b.name)]);
+        return ga - gb || extOf(a.name).localeCompare(extOf(b.name)) || byName(a, b);
+      }
+      default: return b.timestamp - a.timestamp || byName(a, b);
+    }
+  }
+
+  function buildSortOptions() {
+    const sel = $('sortSelect');
+    sel.replaceChildren(...SORTS.map((k) => h('option', { value: k, text: t(`sort.${k}`) })));
+    sel.value = sortKey;
+  }
 
   function textRow(item, index) {
     const open = h('button', { type: 'button', class: 'row-open', title: t('preview.open') },
@@ -354,6 +443,15 @@
     list.replaceChildren(...texts.map(textRow));
   }
 
+  function updateSelectionUi() {
+    const sa = $('selectAll');
+    sa.disabled = shownNames.length === 0;
+    sa.checked = shownNames.length > 0 && selected.size === shownNames.length;
+    sa.indeterminate = selected.size > 0 && selected.size < shownNames.length;
+    $('selBar').hidden = selected.size === 0;
+    $('selCount').textContent = t('select.count', { count: selected.size });
+  }
+
   function fileRow(f, index, all) {
     const open = h('button', { type: 'button', class: 'row-open', title: t('preview.open') },
       h('span', { class: 'tile' }, icon(KIND_ICON[kindOf(f.name)])),
@@ -369,9 +467,20 @@
     const del = h('button', {
       type: 'button', class: 'btn icon-only danger',
       'aria-label': t('file.delete'), title: t('file.delete'),
-      onclick: () => deleteFile(f.name),
+      onclick: (e) => deleteFile(f.name, e.currentTarget),
     }, icon('trash'));
-    return h('li', { class: 'row' }, open, h('div', { class: 'actions' }, dl, del));
+
+    const cb = h('input', { type: 'checkbox', 'aria-label': t('select.row', { name: f.name }) });
+    cb.checked = selected.has(f.name);
+    const li = h('li', { class: `row has-check${cb.checked ? ' is-selected' : ''}` },
+      h('label', { class: 'check rowcheck' }, cb, h('span', { class: 'box' }, icon('check'))),
+      open, h('div', { class: 'actions' }, dl, del));
+    cb.addEventListener('change', () => {
+      if (cb.checked) selected.add(f.name); else selected.delete(f.name);
+      li.classList.toggle('is-selected', cb.checked);
+      updateSelectionUi();
+    });
+    return li;
   }
 
   function renderExpiry() {
@@ -385,22 +494,99 @@
     }
   }
 
+  function renderChips(counts, totals) {
+    const nonEmpty = GROUP_ORDER.filter((g) => totals[g] > 0).length;
+    $('chips').hidden = nonEmpty < 2 && kindFilter === 'all'; // chỉ một loại file thì lọc vô nghĩa
+    for (const chip of $('chips').children) {
+      const kind = chip.dataset.kind;
+      chip.querySelector('.n').textContent = counts[kind];
+      chip.setAttribute('aria-pressed', String(kind === kindFilter));
+      chip.hidden = kind !== 'all' && totals[kind] === 0;
+    }
+  }
+
   function renderFiles() {
     const list = $('fileList');
-    const sorted = sortedFiles();
-    $('fileCount').textContent = sorted.length ? `(${sorted.length})` : '';
-    $('zipBtn').hidden = sorted.length < 2;
-    renderExpiry();
-    if (!sorted.length) {
-      list.replaceChildren(h('li', { class: 'row empty', text: t('files.empty') }));
-      return;
+    const q = norm(query.trim());
+    const counts = { all: 0, image: 0, video: 0, audio: 0, doc: 0, other: 0 }; // theo kết quả tìm kiếm
+    const totals = { image: 0, video: 0, audio: 0, doc: 0, other: 0 };          // toàn bộ file
+    for (const f of files.values()) {
+      const g = GROUP[kindOf(f.name)];
+      totals[g]++;
+      if (!q || norm(f.name).includes(q)) { counts.all++; counts[g]++; }
     }
-    list.replaceChildren(...sorted.map((f, i) => fileRow(f, i, sorted)));
+    if (kindFilter !== 'all' && totals[kindFilter] === 0) kindFilter = 'all'; // nhóm đã hết file
+
+    const shown = [...files.values()]
+      .filter((f) => (!q || norm(f.name).includes(q)) && (kindFilter === 'all' || GROUP[kindOf(f.name)] === kindFilter))
+      .sort(compareFiles);
+    shownNames = shown.map((f) => f.name);
+    // Vùng chọn luôn nằm trong số file đang hiển thị: không bao giờ xóa/tải nhầm file đang bị ẩn bởi bộ lọc.
+    const visible = new Set(shownNames);
+    for (const n of [...selected]) if (!visible.has(n)) selected.delete(n);
+
+    const total = files.size;
+    $('fileCount').textContent = total ? (shown.length === total ? `(${total})` : `(${shown.length} / ${total})`) : '';
+    $('zipBtn').hidden = total < 2;
+    $('fileBar').hidden = total === 0;
+    $('searchClear').hidden = !query;
+    renderChips(counts, totals);
+    updateSelectionUi();
+    renderExpiry();
+    if (!total) { list.replaceChildren(h('li', { class: 'row empty', text: t('files.empty') })); return; }
+    if (!shown.length) { list.replaceChildren(h('li', { class: 'row empty', text: t('files.noMatch') })); return; }
+    list.replaceChildren(...shown.map((f, i) => fileRow(f, i, shown)));
+  }
+
+  // Tải ZIP các file đã chọn: gửi form POST vào iframe ẩn nên trình duyệt ghi thẳng xuống đĩa, không giữ cả ZIP trong RAM.
+  function downloadSelected(names) {
+    if (!names.length) return;
+    let frame = document.getElementById('dlFrame');
+    if (!frame) {
+      frame = h('iframe', { id: 'dlFrame', name: 'dlFrame', title: 'download', tabindex: '-1', 'aria-hidden': 'true' });
+      frame.style.display = 'none';
+      document.body.append(frame);
+    }
+    const form = h('form', { method: 'post', action: '/api/download-selected', target: 'dlFrame' },
+      ...names.map((n) => h('input', { type: 'hidden', name: 'name', value: n })));
+    form.style.display = 'none';
+    document.body.append(form);
+    form.submit();
+    form.remove();
+  }
+
+  async function deleteSelected() {
+    const names = shownNames.filter((n) => selected.has(n));
+    if (!names.length) return;
+    const ok = await confirmDialog({
+      title: t('dialog.deleteTitle'),
+      message: t('select.confirmDelete', { count: names.length }),
+      confirmLabel: t('file.delete'),
+      opener: $('selDelete'),
+    });
+    if (!ok) return;
+    let failed = 0;
+    for (const name of names) {
+      try {
+        const res = await api(`/api/files/${encodeURIComponent(name)}`, { method: 'DELETE' });
+        if (res.ok || res.status === 404) { files.delete(name); selected.delete(name); } else failed++;
+        if (locked) return;
+      } catch { failed++; }
+    }
+    renderFiles();
+    for (const n of names) viewerRemove((it) => it.type === 'file' && it.name === n);
+    if (failed) toast(t('select.failed', { count: failed }));
   }
 
   // Trả về true nếu đã xóa (hoặc đã không còn).
-  async function deleteFile(name) {
-    if (!confirm(t('file.confirmDelete', { name }))) return false;
+  async function deleteFile(name, opener) {
+    const ok = await confirmDialog({
+      title: t('dialog.deleteTitle'),
+      message: t('file.confirmDelete', { name }),
+      confirmLabel: t('file.delete'),
+      opener,
+    });
+    if (!ok) return false;
     try {
       const res = await api(`/api/files/${encodeURIComponent(name)}`, { method: 'DELETE' });
       if (!res.ok && res.status !== 404) throw new Error(await errorMessage(res));
@@ -456,6 +642,7 @@
     if (viewerEl.hidden) return;
     viewerEl.hidden = true;
     document.documentElement.classList.remove('viewer-open');
+    unmountZoom();
     stage.replaceChildren(); // dừng video/âm thanh đang phát
     V.token++;
     const o = V.opener;
@@ -504,6 +691,7 @@
   function showItem() {
     const it = V.items[V.i];
     const token = ++V.token;
+    unmountZoom();
     stage.replaceChildren();
     const total = V.items.length;
     $('viewerCount').textContent = total > 1 ? t('preview.count', { current: V.i + 1, total }) : '';
@@ -544,7 +732,7 @@
     }
     actions.push(h('button', {
       type: 'button', class: 'btn icon-only danger', 'aria-label': t('file.delete'), title: t('file.delete'),
-      onclick: () => deleteFile(f.name),
+      onclick: (e) => deleteFile(f.name, e.currentTarget),
     }, icon('trash')));
     setBar(f.name, [fmtSize(f.size), fmtTime(f.timestamp)], actions);
 
@@ -554,11 +742,7 @@
 
     if (kind === 'image') {
       stage.append(loading);
-      const img = h('img', { class: 'v-media', alt: f.name, decoding: 'async' });
-      img.addEventListener('load', ready);
-      img.addEventListener('error', () => fail('preview.unsupported'));
-      img.src = url;
-      stage.append(img);
+      mountZoom(url, f.name, token, loading, fail);
     } else if (kind === 'video') {
       stage.append(loading);
       const v = h('video', { class: 'v-media', controls: '', playsinline: '', preload: 'metadata' });
@@ -600,6 +784,183 @@
     }
   }
 
+  // ── Xem ảnh: vừa khít màn hình; zoom bằng cuộn chuột / chụm hai ngón / nút / phím; kéo để di chuyển ──
+  const ZOOM_MAX = 8;
+  let Z = null;
+  const zoomedIn = (z) => z.s > z.fit * 1.02;
+
+  function updateZoomUi() {
+    if (!Z) return;
+    $('zoomLabel').textContent = `${Math.round(Z.s * 100)}%`;
+    $('zoomOut').disabled = Z.s <= Z.minS * 1.001;
+    $('zoomIn').disabled = Z.s >= Z.maxS * 0.999;
+    Z.box.classList.toggle('can-pan', zoomedIn(Z));
+  }
+
+  function unmountZoom() {
+    if (Z) { Z.ro.disconnect(); Z = null; }
+    $('viewerZoom').hidden = true;
+  }
+
+  function mountZoom(url, name, token, loading, fail) {
+    const box = h('div', { class: 'zoom' });
+    const img = h('img', { class: 'zoom-img', alt: name, draggable: 'false', decoding: 'async' });
+    box.append(img);
+    // s = tỉ lệ hiện tại so với kích thước thật (1 = 100%); (tx, ty) = vị trí góc trên trái của ảnh trong khung.
+    const z = { box, img, nw: 0, nh: 0, s: 1, tx: 0, ty: 0, fit: 1, minS: 0.1, maxS: ZOOM_MAX, ready: false, touchedAt: 0 };
+    const cw = () => box.clientWidth;
+    const ch = () => box.clientHeight;
+
+    z.clamp = () => { // ảnh nhỏ hơn khung thì căn giữa; lớn hơn thì không cho kéo lòi khoảng trống
+      const sw = z.nw * z.s, sh = z.nh * z.s;
+      z.tx = sw <= cw() ? (cw() - sw) / 2 : Math.min(0, Math.max(cw() - sw, z.tx));
+      z.ty = sh <= ch() ? (ch() - sh) / 2 : Math.min(0, Math.max(ch() - sh, z.ty));
+    };
+    z.apply = () => {
+      z.clamp();
+      img.style.transform = `translate(${z.tx}px, ${z.ty}px) scale(${z.s})`;
+      updateZoomUi();
+    };
+    z.refit = () => { // "vừa khít" = thu nhỏ cho vừa khung, nhưng không phóng to ảnh nhỏ
+      z.fit = Math.min(cw() / z.nw, ch() / z.nh, 1);
+      z.minS = Math.min(z.fit, 1) * 0.5;
+      z.maxS = Math.max(ZOOM_MAX, z.fit);
+    };
+    z.fitNow = () => { z.s = z.fit; z.tx = (cw() - z.nw * z.s) / 2; z.ty = (ch() - z.nh * z.s) / 2; z.apply(); };
+    z.zoomAt = (ns, cx, cy) => { // giữ nguyên điểm ảnh đang nằm dưới (cx, cy)
+      ns = Math.min(z.maxS, Math.max(z.minS, ns));
+      if (Math.abs(ns - z.fit) / z.fit < 0.03) ns = z.fit; // gần tới "vừa khít" thì hút về cho khớp hẳn
+      const k = ns / z.s;
+      z.tx = cx - (cx - z.tx) * k;
+      z.ty = cy - (cy - z.ty) * k;
+      z.s = ns;
+      z.apply();
+    };
+    z.zoomBy = (f) => z.zoomAt(z.s * f, cw() / 2, ch() / 2);
+    z.actual = () => z.zoomAt(1, cw() / 2, ch() / 2);
+    z.pan = (dx, dy) => { z.tx += dx; z.ty += dy; z.apply(); };
+    z.toggleAt = (clientX, clientY) => { // bấm đúp: vừa khít <-> 100% (hoặc 3x với ảnh nhỏ)
+      const r = box.getBoundingClientRect();
+      if (zoomedIn(z)) z.fitNow();
+      else z.zoomAt(z.fit >= 0.99 ? Math.min(z.fit * 3, ZOOM_MAX) : 1, clientX - r.left, clientY - r.top);
+    };
+
+    img.addEventListener('load', () => {
+      if (token !== V.token || Z !== z) return;
+      z.nw = img.naturalWidth || 800;
+      z.nh = img.naturalHeight || 600;
+      img.style.width = `${z.nw}px`;
+      img.style.height = `${z.nh}px`;
+      z.ready = true;
+      z.refit();
+      z.fitNow();
+      img.classList.add('ready');
+      loading.remove();
+      $('viewerZoom').hidden = false;
+      updateZoomUi();
+    });
+    img.addEventListener('error', () => { if (Z === z) { unmountZoom(); fail('preview.unsupported'); } });
+
+    // Đổi kích thước cửa sổ / xoay điện thoại: đang ở "vừa khít" thì khít lại, đang zoom thì giữ nguyên.
+    z.ro = new ResizeObserver(() => {
+      if (!z.ready || !cw() || !ch()) return;
+      const wasFit = Math.abs(z.s - z.fit) < 1e-6;
+      z.refit();
+      if (wasFit) z.fitNow();
+      else { z.s = Math.min(z.maxS, Math.max(z.minS, z.s)); z.apply(); }
+    });
+
+    box.addEventListener('wheel', (e) => {
+      if (!z.ready) return;
+      e.preventDefault();
+      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+      const r = box.getBoundingClientRect();
+      z.zoomAt(z.s * Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX - r.left, e.clientY - r.top);
+    }, { passive: false });
+    box.addEventListener('dblclick', (e) => {
+      if (!z.ready || performance.now() - z.touchedAt < 600) return; // cảm ứng đã được xử lý ở pointer events
+      z.toggleAt(e.clientX, e.clientY);
+    });
+
+    // Pointer events dùng chung cho chuột, bút và cảm ứng: kéo, chụm hai ngón, vuốt chuyển ảnh, chạm đúp.
+    const ptrs = new Map();
+    let pinch = null, pan = null, swipe = null, pinched = false, lastTap = { t: 0, x: 0, y: 0 };
+
+    box.addEventListener('pointerdown', (e) => {
+      if (!z.ready) return;
+      if (e.pointerType !== 'mouse') z.touchedAt = performance.now();
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      box.setPointerCapture(e.pointerId);
+      ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (ptrs.size === 1) {
+        pinched = false;
+        pan = { x: e.clientX, y: e.clientY, tx: z.tx, ty: z.ty };
+        swipe = { x: e.clientX, y: e.clientY, type: e.pointerType };
+        if (zoomedIn(z) && e.pointerType === 'mouse') box.classList.add('panning');
+      } else if (ptrs.size === 2) {
+        const [a, b] = [...ptrs.values()];
+        const r = box.getBoundingClientRect();
+        const mx = (a.x + b.x) / 2 - r.left, my = (a.y + b.y) / 2 - r.top;
+        pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, s: z.s, ix: (mx - z.tx) / z.s, iy: (my - z.ty) / z.s };
+        pinched = true; pan = null; swipe = null;
+      }
+    });
+    box.addEventListener('pointermove', (e) => {
+      const p = ptrs.get(e.pointerId);
+      if (!p) return;
+      p.x = e.clientX; p.y = e.clientY;
+      if (ptrs.size === 2 && pinch) {
+        const [a, b] = [...ptrs.values()];
+        const r = box.getBoundingClientRect();
+        const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+        const ns = Math.min(z.maxS, Math.max(z.minS * 0.8, (pinch.s * d) / pinch.d));
+        z.s = ns; // điểm ảnh ban đầu giữa hai ngón bám theo điểm giữa hiện tại
+        z.tx = (a.x + b.x) / 2 - r.left - pinch.ix * ns;
+        z.ty = (a.y + b.y) / 2 - r.top - pinch.iy * ns;
+        z.apply();
+      } else if (ptrs.size === 1 && pan && zoomedIn(z)) {
+        z.tx = pan.tx + (e.clientX - pan.x);
+        z.ty = pan.ty + (e.clientY - pan.y);
+        z.apply();
+      }
+    });
+    const endPointer = (e) => {
+      if (!ptrs.has(e.pointerId)) return;
+      ptrs.delete(e.pointerId);
+      box.classList.remove('panning');
+      if (pinch && ptrs.size < 2) { pinch = null; if (z.s < z.fit) z.fitNow(); }
+      if (ptrs.size === 1) { // nhả một ngón sau khi chụm: ngón còn lại tiếp tục kéo
+        const [rest] = [...ptrs.values()];
+        pan = { x: rest.x, y: rest.y, tx: z.tx, ty: z.ty };
+        swipe = null;
+        return;
+      }
+      if (ptrs.size > 0) return;
+      const start = swipe;
+      swipe = null; pan = null;
+      if (!start || pinched || e.type !== 'pointerup') return;
+      const dx = e.clientX - start.x, dy = e.clientY - start.y;
+      if (!zoomedIn(z) && start.type !== 'mouse' && Math.abs(dx) > 60 && Math.abs(dy) < 50) { go(dx < 0 ? 1 : -1); return; }
+      if (Math.hypot(dx, dy) < 10 && start.type !== 'mouse') {
+        const now = performance.now();
+        if (now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) { lastTap.t = 0; z.toggleAt(e.clientX, e.clientY); }
+        else lastTap = { t: now, x: e.clientX, y: e.clientY };
+      }
+    };
+    box.addEventListener('pointerup', endPointer);
+    box.addEventListener('pointercancel', endPointer);
+
+    stage.append(box);
+    Z = z;
+    z.ro.observe(box);
+    img.src = url;
+  }
+
+  $('zoomIn').addEventListener('click', () => { if (Z) Z.zoomBy(1.25); });
+  $('zoomOut').addEventListener('click', () => { if (Z) Z.zoomBy(1 / 1.25); });
+  $('zoomFit').addEventListener('click', () => { if (Z) Z.fitNow(); });
+  $('zoomLabel').addEventListener('click', () => { if (Z) Z.actual(); });
+
   // Tải trước ảnh kề bên để lật qua lại mượt (rất hữu ích khi xem cả chục ảnh).
   function preloadNeighbours() {
     for (const d of [-1, 1]) {
@@ -620,12 +981,32 @@
   }
 
   document.addEventListener('keydown', (e) => {
-    if (viewerEl.hidden) return;
+    if (viewerEl.hidden || !dlg.el.hidden) return;
     const typing = /^(VIDEO|AUDIO|INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+    const live = Z && Z.ready;
+    const zoomed = live && zoomedIn(Z);
     if (e.key === 'Escape') { e.preventDefault(); requestClose(); }
-    else if (e.key === 'ArrowLeft' && !typing) go(-1);
-    else if (e.key === 'ArrowRight' && !typing) go(1);
     else if (e.key === 'Tab') trapTab(e);
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { // Ctrl+A khi xem văn bản: chọn đúng nội dung văn bản
+      const pre = stage.querySelector('pre.v-text');
+      if (pre) {
+        e.preventDefault();
+        const r = document.createRange();
+        r.selectNodeContents(pre);
+        const sel = getSelection();
+        sel.removeAllRanges();
+        sel.addRange(r);
+      }
+    } else if (typing || e.ctrlKey || e.metaKey || e.altKey) { /* để trình duyệt tự xử lý */ }
+    else if (live && (e.key === '+' || e.key === '=')) { e.preventDefault(); Z.zoomBy(1.25); }
+    else if (live && (e.key === '-' || e.key === '_')) { e.preventDefault(); Z.zoomBy(1 / 1.25); }
+    else if (live && e.key === '0') { e.preventDefault(); Z.fitNow(); }
+    else if (live && e.key === '1') { e.preventDefault(); Z.actual(); }
+    else if (zoomed && e.key.startsWith('Arrow')) { // đang zoom thì mũi tên để di chuyển ảnh
+      e.preventDefault();
+      Z.pan(e.key === 'ArrowLeft' ? 80 : e.key === 'ArrowRight' ? -80 : 0, e.key === 'ArrowUp' ? 80 : e.key === 'ArrowDown' ? -80 : 0);
+    } else if (e.key === 'ArrowLeft') go(-1);
+    else if (e.key === 'ArrowRight') go(1);
   });
 
   $('viewerClose').addEventListener('click', requestClose);
@@ -636,7 +1017,7 @@
   // Vuốt ngang để chuyển mục (bỏ qua khi đang thao tác trên thanh tua video/âm thanh).
   let touch = null;
   stage.addEventListener('touchstart', (e) => {
-    touch = /^(VIDEO|AUDIO)$/.test(e.target.tagName) || e.touches.length > 1 ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    touch = /^(VIDEO|AUDIO)$/.test(e.target.tagName) || e.target.closest('.zoom') || e.touches.length > 1 ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY };
   }, { passive: true });
   stage.addEventListener('touchend', (e) => {
     if (!touch) return;
@@ -1054,6 +1435,27 @@
     store.set('ld-theme', mode);
     applyTheme();
   });
+
+  // Thanh công cụ danh sách file
+  $('searchInput').addEventListener('input', (e) => { query = e.target.value; renderFiles(); });
+  $('searchInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && query) { e.preventDefault(); e.target.value = ''; query = ''; renderFiles(); }
+  });
+  $('searchClear').addEventListener('click', () => { $('searchInput').value = ''; query = ''; renderFiles(); $('searchInput').focus(); });
+  $('chips').addEventListener('click', (e) => {
+    const chip = e.target.closest('.chip');
+    if (!chip) return;
+    kindFilter = chip.dataset.kind;
+    renderFiles();
+  });
+  $('sortSelect').addEventListener('change', (e) => { sortKey = e.target.value; store.set('ld-sort', sortKey); renderFiles(); });
+  $('selectAll').addEventListener('change', (e) => {
+    if (e.target.checked) shownNames.forEach((n) => selected.add(n)); else selected.clear();
+    renderFiles();
+  });
+  $('selClear').addEventListener('click', () => { selected.clear(); renderFiles(); });
+  $('selZip').addEventListener('click', () => downloadSelected(shownNames.filter((n) => selected.has(n))));
+  $('selDelete').addEventListener('click', deleteSelected);
 
   $('langSelect').addEventListener('change', (e) => setLang(e.target.value, true));
 

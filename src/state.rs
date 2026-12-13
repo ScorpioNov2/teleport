@@ -16,7 +16,7 @@ use crate::auth::Auth;
 pub type SharedState = Arc<AppState>;
 
 /// Tiền tố của file tạm khi đang upload. Các file này bị ẩn khỏi danh sách.
-pub const TEMP_PREFIX: &str = ".landrop-";
+pub const TEMP_PREFIX: &str = ".teleport-";
 
 pub fn is_temp_name(name: &str) -> bool {
     name.starts_with(TEMP_PREFIX) && name.ends_with(".part")

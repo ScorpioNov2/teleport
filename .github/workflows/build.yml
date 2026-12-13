@@ -1,0 +1,116 @@
+# Biên dịch Teleport cho Linux (x86_64 + ARM64), Windows và macOS (Intel + Apple Silicon),
+# chạy thử file vừa build, đóng gói rồi tải lên mục "Artifacts" của lần chạy.
+# Workflow này được gọi lại từ ci.yml (mỗi lần push) và release.yml (khi gắn tag).
+name: Build binaries
+
+on:
+  workflow_call:
+  workflow_dispatch: # cho phép bấm chạy tay ở tab Actions để lấy bản build thử
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # musl = file tĩnh hoàn toàn, chạy được trên mọi bản Linux không cần cài thêm gì.
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+            musl: true
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+            musl: true
+          # +crt-static: không đòi người dùng cài Visual C++ Redistributable.
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            exe: .exe
+            rustflags: -C target-feature=+crt-static
+          # Cả hai bản macOS build trên runner Apple Silicon (Xcode biên dịch chéo sang Intel được).
+          - os: macos-latest
+            target: aarch64-apple-darwin
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            skip-smoke: true # runner ARM không chắc có Rosetta để chạy thử file Intel
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+      RUSTFLAGS: ${{ matrix.rustflags }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      - name: Cài công cụ musl
+        if: matrix.musl
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+
+      - name: Build (release)
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      # Chạy thật file vừa build: khởi động server, mở trang, upload rồi tải lại một file.
+      - name: Chạy thử (smoke test)
+        if: ${{ !matrix.skip-smoke }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          BIN="target/${{ matrix.target }}/release/teleport${{ matrix.exe }}"
+          "$BIN" --version
+          mkdir -p smoke
+          echo "hello" > smoke/hello.txt
+          "$BIN" --port 18080 --dir smoke/data > smoke/server.log 2>&1 &
+          PID=$!
+          trap 'kill $PID 2>/dev/null || true' EXIT
+          for _ in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:18080/api/locales > /dev/null 2>&1 && break
+            sleep 0.5
+          done
+          # Lưu vào biến rồi mới grep: `curl | grep -q` với pipefail có thể thất bại ngẫu nhiên (curl lỗi 23 khi grep đóng ống sớm).
+          PAGE=$(curl -fsS http://127.0.0.1:18080/)
+          LOCALES=$(curl -fsS http://127.0.0.1:18080/api/locales)
+          grep -q "Teleport" <<< "$PAGE"
+          grep -q "Tiếng Việt" <<< "$LOCALES"
+          curl -fsS -F "file=@smoke/hello.txt" http://127.0.0.1:18080/api/upload > /dev/null
+          test "$(curl -fsS http://127.0.0.1:18080/api/download/hello.txt)" = "hello"
+          echo "Smoke test OK"
+
+      - name: Đóng gói
+        id: pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(grep -m1 '^version' Cargo.toml | cut -d '"' -f2)
+          NAME="teleport-v${VERSION}-${{ matrix.target }}"
+          mkdir -p "dist/${NAME}"
+          cp "target/${{ matrix.target }}/release/teleport${{ matrix.exe }}" README.md "dist/${NAME}/"
+          echo "name=${NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Nén (tar.gz)
+        if: runner.os != 'Windows'
+        run: tar -C dist -czf "dist/${{ steps.pack.outputs.name }}.tar.gz" "${{ steps.pack.outputs.name }}"
+
+      - name: Nén (zip)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Compress-Archive -Path "dist/${{ steps.pack.outputs.name }}" -DestinationPath "dist/${{ steps.pack.outputs.name }}.zip"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: teleport-${{ matrix.target }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+          if-no-files-found: error
+          retention-days: 14

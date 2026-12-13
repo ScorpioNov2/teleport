@@ -1,12 +1,12 @@
 [package]
 name = "teleport"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
-rust-version = "1.79"
+rust-version = "1.88"
 description = "Chuyển file nội bộ trong mạng LAN, 100% offline, một file thực thi duy nhất"
 
 [dependencies]
-axum = { version = "0.7", default-features = false, features = ["http1", "tokio", "json", "query", "multipart"] }
+axum = { version = "0.7", default-features = false, features = ["http1", "tokio", "json", "query", "form", "multipart"] }
 bytes = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "fs", "io-util", "sync", "signal", "time"] }
 tokio-util = { version = "0.7", features = ["io"] }
