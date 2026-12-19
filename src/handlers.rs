@@ -16,7 +16,7 @@ use axum::{
         sse::{Event, KeepAlive, Sse},
         IntoResponse, Response,
     },
-    routing::{delete, get, post},
+    routing::{delete, get, post, put},
     Json, Router,
 };
 use serde::{Deserialize, Serialize};
@@ -26,7 +26,7 @@ use tokio_stream::{wrappers::BroadcastStream, Stream, StreamExt};
 use crate::{
     auth, i18n,
     serve::{self, Mode},
-    state::{is_temp_name, now_secs, FileInfo, SharedState, SystemEvent, TextItem},
+    state::{file_pin_key, is_temp_name, now_secs, text_pin_key, FileInfo, SharedState, SystemEvent, TextItem},
     zip::Crc32,
 };
 
@@ -34,6 +34,10 @@ use crate::{
 const INDEX_HTML: &str = include_str!("../assets/index.html");
 const STYLE_CSS: &str = include_str!("../assets/style.css");
 const APP_JS: &str = include_str!("../assets/app.js");
+const LOGO_SVG: &str = include_str!("../assets/logo.svg");
+const PATTERN_SVG: &str = include_str!("../assets/pattern.svg");
+const FAVICON_PNG: &[u8] = include_bytes!("../assets/favicon.png");
+const APPLE_ICON_PNG: &[u8] = include_bytes!("../assets/apple-touch-icon.png");
 
 const MAX_TEXT_CHARS: usize = 20_000;
 const MAX_NAME_BYTES: usize = 200;
@@ -51,6 +55,7 @@ pub fn router(state: SharedState) -> Router {
         .route("/api/files/:name", delete(delete_file))
         .route("/api/text", post(add_text))
         .route("/api/text/:id", delete(delete_text))
+        .route("/api/pins/:key", put(pin).delete(unpin))
         .route("/api/events", get(events))
         .route_layer(middleware::from_fn_with_state(state.clone(), auth::require_auth));
 
@@ -58,6 +63,10 @@ pub fn router(state: SharedState) -> Router {
     Router::new()
         .route("/", get(index))
         .route("/style.css", get(|| asset("text/css; charset=utf-8", STYLE_CSS)))
+        .route("/logo.svg", get(|| asset("image/svg+xml", LOGO_SVG)))
+        .route("/pattern.svg", get(|| asset("image/svg+xml", PATTERN_SVG)))
+        .route("/favicon.png", get(|| asset("image/png", FAVICON_PNG)))
+        .route("/apple-touch-icon.png", get(|| asset("image/png", APPLE_ICON_PNG)))
         .route(
             "/app.js",
             get(|| asset("application/javascript; charset=utf-8", APP_JS)),
@@ -123,7 +132,7 @@ pub(crate) type ApiResult<T> = Result<T, ApiError>;
 
 // ───────────────────────── Tài nguyên tĩnh ─────────────────────────
 
-async fn asset(content_type: &'static str, body: &'static str) -> Response {
+async fn asset<B: IntoResponse>(content_type: &'static str, body: B) -> Response {
     (
         [
             (header::CONTENT_TYPE, content_type),
@@ -172,6 +181,8 @@ async fn index(
 struct InitResponse {
     files: Vec<FileInfo>,
     texts: Vec<TextItem>,
+    /// Khóa các mục đã ghim (`f:<tên file>` / `t:<id>`), theo thứ tự ghim.
+    pins: Vec<String>,
     /// Số giờ file được giữ trước khi tự xóa, `null` nếu không bật.
     max_age_hours: Option<f64>,
 }
@@ -183,6 +194,7 @@ async fn init(State(s): State<SharedState>) -> ApiResult<Json<InitResponse>> {
     Ok(Json(InitResponse {
         files,
         texts,
+        pins: s.pins(),
         max_age_hours: s.max_age_hours,
     }))
 }
@@ -446,6 +458,7 @@ async fn delete_file(State(s): State<SharedState>, Path(name): Path<String>) -> 
     let path = resolve(&s.storage_path, &name)?;
     tokio::fs::remove_file(&path).await?;
     s.forget_crc(&name);
+    s.unpin(&file_pin_key(&name)); // trình duyệt tự bỏ ghim khi nhận FileDeleted
     s.publish(SystemEvent::FileDeleted { name });
     Ok(StatusCode::NO_CONTENT)
 }
@@ -500,8 +513,47 @@ async fn delete_text(State(s): State<SharedState>, Path(id): Path<u64>) -> ApiRe
     if !removed {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "not_found", "Text not found"));
     }
+    s.unpin(&text_pin_key(id));
     s.publish(SystemEvent::TextDeleted { id });
     Ok(StatusCode::NO_CONTENT)
+}
+
+// ───────────────────────────── Ghim ─────────────────────────────
+
+fn not_found(what: &'static str) -> ApiError {
+    ApiError::new(StatusCode::NOT_FOUND, "not_found", what)
+}
+
+/// Ghim một file (`f:<tên>`) hoặc tin nhắn (`t:<id>`) đang tồn tại. Ghim lại mục đã ghim là hợp lệ.
+async fn pin(State(s): State<SharedState>, Path(key): Path<String>) -> ApiResult<StatusCode> {
+    if let Some(name) = key.strip_prefix("f:") {
+        let path = resolve(&s.storage_path, name)?;
+        let exists = tokio::fs::metadata(&path).await.map(|m| m.is_file()).unwrap_or(false);
+        if !exists {
+            return Err(not_found("File not found"));
+        }
+    } else if let Some(id) = key.strip_prefix("t:") {
+        let id: u64 = id
+            .parse()
+            .map_err(|_| ApiError::new(StatusCode::BAD_REQUEST, "invalid_pin", "Invalid pin key"))?;
+        if !s.text_history.read().unwrap().iter().any(|t| t.id == id) {
+            return Err(not_found("Text not found"));
+        }
+    } else {
+        return Err(ApiError::new(StatusCode::BAD_REQUEST, "invalid_pin", "Invalid pin key"));
+    }
+    if s.pin(&key) {
+        s.publish(SystemEvent::Pinned { key });
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Bỏ ghim. Mục không được ghim thì không có gì để làm nhưng vẫn trả về thành công.
+async fn unpin(State(s): State<SharedState>, Path(key): Path<String>) -> StatusCode {
+    if s.unpin(&key) {
+        s.publish(SystemEvent::Unpinned { key });
+    }
+    StatusCode::NO_CONTENT
 }
 
 // ───────────────────────────── SSE ─────────────────────────────
