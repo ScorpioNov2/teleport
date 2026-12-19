@@ -51,8 +51,8 @@ impl Crc32 {
 
     pub fn update(&mut self, data: &[u8]) {
         let mut c = self.0;
-        let mut chunks = data.chunks_exact(8);
-        for ch in &mut chunks {
+        let (chunks, remainder) = data.as_chunks::<8>();
+        for ch in chunks {
             let lo = u32::from_le_bytes([ch[0], ch[1], ch[2], ch[3]]) ^ c;
             let hi = u32::from_le_bytes([ch[4], ch[5], ch[6], ch[7]]);
             c = TABLES[7][(lo & 0xFF) as usize]
@@ -64,7 +64,7 @@ impl Crc32 {
                 ^ TABLES[1][((hi >> 16) & 0xFF) as usize]
                 ^ TABLES[0][(hi >> 24) as usize];
         }
-        for &b in chunks.remainder() {
+        for &b in remainder {
             c = TABLES[0][((c ^ b as u32) & 0xFF) as usize] ^ (c >> 8);
         }
         self.0 = c;
