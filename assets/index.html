@@ -4,10 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f6f8">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#17212b">
   <title>Teleport</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23F2B705'/%3E%3Cpath d='M11 9 7 13l4 4M7 13h13M21 23l4-4-4-4M25 19H12' fill='none' stroke='%2312161D' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
+  <link rel="icon" type="image/svg+xml" href="/logo.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <!-- Áp theme đã lưu trước khi vẽ trang để không bị nháy sáng/tối -->
   <script>
     try { var t = localStorage.getItem('ld-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
@@ -18,17 +20,27 @@
   <noscript><p class="noscript">Teleport needs JavaScript to run.</p></noscript>
 
   <div class="app">
-    <header class="top">
+    <!-- Thanh trên cùng -->
+    <header class="top" id="topBar">
       <a class="brand" href="/" aria-label="Teleport">
-        <svg data-icon="logo" aria-hidden="true"></svg>
-        <span>Teleport</span>
+        <img class="logo" src="/logo.svg" width="40" height="40" alt="">
+        <span class="brand-text">
+          <strong>Teleport</strong>
+          <span class="conn" id="conn" data-state="retry" role="status">
+            <svg id="connIcon" data-icon="wifi" aria-hidden="true"></svg>
+            <span id="connText"></span>
+          </span>
+        </span>
       </a>
 
       <div class="tools">
-        <span class="conn" id="conn" data-state="retry" role="status">
-          <svg id="connIcon" data-icon="wifi" aria-hidden="true"></svg>
-          <span id="connText"></span>
-        </span>
+        <button type="button" class="icon-btn" id="searchBtn" aria-expanded="false" data-i18n-aria="files.search" data-i18n-title="files.search">
+          <svg data-icon="search" aria-hidden="true"></svg>
+        </button>
+
+        <a class="icon-btn" id="zipBtn" href="/api/download-all" download="teleport.zip" hidden data-i18n-aria="files.downloadAll" data-i18n-title="files.downloadAll">
+          <svg data-icon="archive" aria-hidden="true"></svg>
+        </a>
 
         <button type="button" class="icon-btn" id="refreshBtn" data-i18n-aria="refresh" data-i18n-title="refresh">
           <svg data-icon="refresh" aria-hidden="true"></svg>
@@ -47,26 +59,81 @@
       </div>
     </header>
 
-    <main id="main">
-      <section class="send" aria-labelledby="h-send">
-        <h2 id="h-send" data-i18n="send.title"></h2>
+    <!-- Thanh chọn nhiều tin nhắn (thay cho thanh trên cùng khi đang chọn) -->
+    <header class="top selbar" id="selBar" hidden>
+      <button type="button" class="icon-btn" id="selClear" data-i18n-aria="select.clear" data-i18n-title="select.clear">
+        <svg data-icon="x" aria-hidden="true"></svg>
+      </button>
+      <strong class="sel-count" id="selCount" role="status"></strong>
+      <div class="tools">
+        <button type="button" class="btn sel-btn" id="selectAll">
+          <svg data-icon="check" aria-hidden="true"></svg><span data-i18n="select.all"></span>
+        </button>
+        <button type="button" class="btn sel-btn" id="selZip">
+          <svg data-icon="archive" aria-hidden="true"></svg><span data-i18n="select.download"></span>
+        </button>
+        <button type="button" class="btn sel-btn danger" id="selDelete">
+          <svg data-icon="trash" aria-hidden="true"></svg><span data-i18n="select.delete"></span>
+        </button>
+      </div>
+    </header>
 
-        <label class="drop" id="drop" for="fileInput">
-          <input type="file" id="fileInput" class="sr-only" multiple>
-          <span class="drop-icon"><svg data-icon="upload" aria-hidden="true"></svg></span>
-          <strong data-i18n="drop.title"></strong>
-          <span class="hint" data-i18n="drop.hint"></span>
-        </label>
-
-        <!-- Ghi âm: dùng MediaRecorder khi trình duyệt cho phép (HTTPS/localhost), không thì mở trình ghi âm/chọn file của thiết bị -->
-        <div class="send-tools">
-          <button type="button" class="btn" id="recBtn">
-            <svg data-icon="mic" aria-hidden="true"></svg>
-            <span data-i18n="rec.start"></span>
+    <!-- Tìm kiếm + lọc theo loại -->
+    <div class="searchbar" id="searchBar" hidden>
+      <div class="search-row">
+        <label class="search">
+          <svg data-icon="search" aria-hidden="true"></svg>
+          <input type="search" id="searchInput" data-i18n-placeholder="files.search" data-i18n-aria="files.search"
+                 autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+          <button type="button" class="icon-btn clear" id="searchClear" hidden data-i18n-aria="files.searchClear" data-i18n-title="files.searchClear">
+            <svg data-icon="x" aria-hidden="true"></svg>
           </button>
-          <input type="file" id="recFallback" class="sr-only" accept="audio/*" capture tabindex="-1" aria-hidden="true">
-          <p class="note" id="recNote" hidden data-i18n="rec.httpNote"></p>
+        </label>
+        <button type="button" class="icon-btn" id="searchClose" data-i18n-aria="preview.close" data-i18n-title="preview.close">
+          <svg data-icon="x" aria-hidden="true"></svg>
+        </button>
+      </div>
+      <div class="chips" id="chips" role="group" data-i18n-aria="filter.label" hidden>
+        <button type="button" class="chip" data-kind="all" aria-pressed="true"><span data-i18n="filter.all"></span><span class="n"></span></button>
+        <button type="button" class="chip" data-kind="image" aria-pressed="false"><span data-i18n="filter.image"></span><span class="n"></span></button>
+        <button type="button" class="chip" data-kind="video" aria-pressed="false"><span data-i18n="filter.video"></span><span class="n"></span></button>
+        <button type="button" class="chip" data-kind="audio" aria-pressed="false"><span data-i18n="filter.audio"></span><span class="n"></span></button>
+        <button type="button" class="chip" data-kind="doc" aria-pressed="false"><span data-i18n="filter.doc"></span><span class="n"></span></button>
+        <button type="button" class="chip" data-kind="other" aria-pressed="false"><span data-i18n="filter.other"></span><span class="n"></span></button>
+      </div>
+    </div>
+
+    <!-- Tin đã ghim -->
+    <div class="pinbar" id="pinBar" hidden>
+      <button type="button" class="pin-jump" id="pinJump" data-i18n-aria="pin.jump" data-i18n-title="pin.jump">
+        <svg data-icon="pin" aria-hidden="true"></svg>
+        <span class="pin-text"><strong id="pinTitle"></strong><span id="pinPreview"></span></span>
+      </button>
+      <button type="button" class="icon-btn" id="pinUnpin" data-i18n-aria="pin.unpin" data-i18n-title="pin.unpin">
+        <svg data-icon="pin-off" aria-hidden="true"></svg>
+      </button>
+    </div>
+
+    <main id="main">
+      <!-- Khung chat: nền gradient + hoa văn, dòng thời gian cuộn bên trong -->
+      <div class="chat" id="chat">
+        <ol class="timeline" id="timeline"></ol>
+
+        <button type="button" class="to-bottom" id="toBottom" hidden data-i18n-aria="chat.bottom" data-i18n-title="chat.bottom">
+          <svg data-icon="chevron-down" aria-hidden="true"></svg>
+        </button>
+
+        <!-- Lớp phủ khi kéo file vào cửa sổ -->
+        <div class="drop-overlay" id="drop" hidden>
+          <div class="drop-card">
+            <span class="drop-icon"><svg data-icon="upload" aria-hidden="true"></svg></span>
+            <strong data-i18n="drop.title"></strong>
+          </div>
         </div>
+      </div>
+
+      <div class="dock" id="dock">
+        <ul class="uploads" id="uploads" aria-live="polite"></ul>
 
         <div class="recorder" id="recorder" hidden>
           <div class="rec-live" id="recLive">
@@ -99,85 +166,38 @@
           </div>
         </div>
 
-        <ul class="uploads" id="uploads" aria-live="polite"></ul>
-
-        <form class="compose" id="textForm">
+        <!-- Ô soạn tin: đính kèm · nhập · ghi âm / gửi -->
+        <form class="composer" id="textForm">
+          <button type="button" class="c-btn" id="attachBtn" data-i18n-aria="composer.attach" data-i18n-title="composer.attach">
+            <svg data-icon="paperclip" aria-hidden="true"></svg>
+          </button>
+          <input type="file" id="fileInput" class="sr-only" multiple tabindex="-1" aria-hidden="true">
           <label for="textInput" class="sr-only" data-i18n="text.label"></label>
-          <textarea id="textInput" rows="3" maxlength="20000" data-i18n-placeholder="text.placeholder"></textarea>
-          <div class="compose-actions">
-            <button type="button" class="btn" id="pasteBtn">
-              <svg data-icon="paste" aria-hidden="true"></svg>
-              <span data-i18n="text.paste"></span>
-            </button>
-            <button type="submit" class="btn primary" id="sendBtn">
-              <svg data-icon="send" aria-hidden="true"></svg>
-              <span data-i18n="text.send"></span>
-            </button>
-          </div>
+          <textarea id="textInput" rows="1" maxlength="20000" enterkeyhint="send" data-i18n-placeholder="text.placeholder"></textarea>
+          <!-- Chụp ảnh / quay video: điện thoại mở app camera của máy (chạy cả trên http), máy tính mở camera trong trang -->
+          <button type="button" class="c-btn cam-btn" id="photoBtn" data-i18n-aria="camera.photo" data-i18n-title="camera.photo">
+            <svg data-icon="camera" aria-hidden="true"></svg>
+          </button>
+          <button type="button" class="c-btn cam-btn" id="videoBtn" data-i18n-aria="camera.video" data-i18n-title="camera.video">
+            <svg data-icon="video" aria-hidden="true"></svg>
+          </button>
+          <input type="file" id="photoInput" class="sr-only" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
+          <input type="file" id="videoInput" class="sr-only" accept="video/*" capture="environment" tabindex="-1" aria-hidden="true">
+          <!-- Ghi âm: dùng MediaRecorder khi trình duyệt cho phép (HTTPS/localhost), không thì mở trình ghi âm/chọn file của thiết bị -->
+          <button type="button" class="c-btn mic" id="recBtn" data-i18n-aria="rec.start" data-i18n-title="rec.start">
+            <svg data-icon="mic" aria-hidden="true"></svg>
+          </button>
+          <input type="file" id="recFallback" class="sr-only" accept="audio/*" capture tabindex="-1" aria-hidden="true">
+          <button type="submit" class="c-btn send" id="sendBtn" data-i18n-aria="text.send" data-i18n-title="text.send">
+            <svg data-icon="send" aria-hidden="true"></svg>
+          </button>
         </form>
-      </section>
-
-      <section class="shared" aria-labelledby="h-shared">
-        <h2 id="h-shared" data-i18n="shared.title"></h2>
-
-        <h3 data-i18n="shared.texts"></h3>
-        <ul class="rows" id="textList"></ul>
-
-        <div class="files-head">
-          <h3><span data-i18n="shared.files"></span> <span class="count" id="fileCount"></span></h3>
-          <a class="btn" id="zipBtn" href="/api/download-all" download="teleport.zip" hidden>
-            <svg data-icon="archive" aria-hidden="true"></svg>
-            <span data-i18n="files.downloadAll"></span>
-          </a>
-        </div>
-        <p class="note" id="expiry" hidden></p>
-
-        <!-- Tìm kiếm, lọc theo loại, sắp xếp, chọn nhiều -->
-        <div class="filebar" id="fileBar" hidden>
-          <label class="search">
-            <svg data-icon="search" aria-hidden="true"></svg>
-            <input type="search" id="searchInput" data-i18n-placeholder="files.search" data-i18n-aria="files.search"
-                   autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
-            <button type="button" class="icon-btn clear" id="searchClear" hidden data-i18n-aria="files.searchClear" data-i18n-title="files.searchClear">
-              <svg data-icon="x" aria-hidden="true"></svg>
-            </button>
-          </label>
-
-          <div class="chips" id="chips" role="group" data-i18n-aria="filter.label">
-            <button type="button" class="chip" data-kind="all" aria-pressed="true"><span data-i18n="filter.all"></span><span class="n"></span></button>
-            <button type="button" class="chip" data-kind="image" aria-pressed="false"><span data-i18n="filter.image"></span><span class="n"></span></button>
-            <button type="button" class="chip" data-kind="video" aria-pressed="false"><span data-i18n="filter.video"></span><span class="n"></span></button>
-            <button type="button" class="chip" data-kind="audio" aria-pressed="false"><span data-i18n="filter.audio"></span><span class="n"></span></button>
-            <button type="button" class="chip" data-kind="doc" aria-pressed="false"><span data-i18n="filter.doc"></span><span class="n"></span></button>
-            <button type="button" class="chip" data-kind="other" aria-pressed="false"><span data-i18n="filter.other"></span><span class="n"></span></button>
-          </div>
-
-          <div class="filebar-row">
-            <label class="check">
-              <input type="checkbox" id="selectAll">
-              <span class="box"><svg class="i-check" data-icon="check" aria-hidden="true"></svg><svg class="i-minus" data-icon="minus" aria-hidden="true"></svg></span>
-              <span data-i18n="select.all"></span>
-            </label>
-            <label class="sort">
-              <svg data-icon="sort" aria-hidden="true"></svg>
-              <select id="sortSelect" data-i18n-aria="sort.label" data-i18n-title="sort.label"></select>
-            </label>
-          </div>
-
-          <div class="selbar" id="selBar" hidden>
-            <span id="selCount"></span>
-            <button type="button" class="btn" id="selZip"><svg data-icon="archive" aria-hidden="true"></svg><span data-i18n="select.download"></span></button>
-            <button type="button" class="btn danger" id="selDelete"><svg data-icon="trash" aria-hidden="true"></svg><span data-i18n="select.delete"></span></button>
-            <button type="button" class="btn" id="selClear"><svg data-icon="x" aria-hidden="true"></svg><span data-i18n="select.clear"></span></button>
-          </div>
-        </div>
-
-        <ul class="rows" id="fileList"></ul>
-      </section>
+      </div>
     </main>
 
     <!-- Màn hình nhập PIN (chỉ hiện khi máy chủ bật --pin). Thanh trên cùng vẫn dùng được để đổi ngôn ngữ/giao diện. -->
     <section class="lock" id="lock" hidden aria-labelledby="lockTitle">
+      <div class="lock-card">
       <span class="drop-icon"><svg data-icon="lock" aria-hidden="true"></svg></span>
       <h2 id="lockTitle" data-i18n="lock.title"></h2>
       <p data-i18n="lock.hint"></p>
@@ -190,8 +210,12 @@
           <span data-i18n="lock.submit"></span>
         </button>
       </form>
+      </div>
     </section>
   </div>
+
+  <!-- Menu tùy chọn (chuột phải / nhấn giữ) -->
+  <div class="ctx" id="ctx" role="menu" hidden></div>
 
   <!-- Xem trước file/văn bản -->
   <div class="viewer" id="viewer" hidden tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="viewerTitle">
@@ -231,6 +255,28 @@
         <button type="button" class="btn" id="dialogCancel"><span data-i18n="dialog.cancel"></span></button>
         <button type="button" class="btn danger-solid" id="dialogOk"><svg data-icon="trash" aria-hidden="true"></svg><span id="dialogOkText"></span></button>
       </div>
+    </div>
+  </div>
+
+  <!-- Camera trong trang (máy tính; cần HTTPS hoặc localhost) -->
+  <div class="camera" id="camera" hidden role="dialog" aria-modal="true" aria-labelledby="camTitle" tabindex="-1" data-mode="photo">
+    <span class="sr-only" id="camTitle" data-i18n="camera.title"></span>
+    <video id="camVideo" playsinline muted></video>
+    <div class="cam-top">
+      <button type="button" class="icon-btn" id="camClose" data-i18n-aria="preview.close" data-i18n-title="preview.close">
+        <svg data-icon="x" aria-hidden="true"></svg>
+      </button>
+      <span class="cam-time" id="camTime" role="timer" hidden>00:00</span>
+      <button type="button" class="icon-btn" id="camFlip" hidden data-i18n-aria="camera.flip" data-i18n-title="camera.flip">
+        <svg data-icon="refresh" aria-hidden="true"></svg>
+      </button>
+    </div>
+    <div class="cam-bottom">
+      <div class="cam-modes" id="camModes" role="group" data-i18n-aria="camera.title">
+        <button type="button" class="cam-mode" data-mode="photo" aria-pressed="true" data-i18n="camera.modePhoto"></button>
+        <button type="button" class="cam-mode" data-mode="video" aria-pressed="false" data-i18n="camera.modeVideo"></button>
+      </div>
+      <button type="button" class="shutter" id="camShutter" data-i18n-aria="camera.capture" data-i18n-title="camera.capture"></button>
     </div>
   </div>
 

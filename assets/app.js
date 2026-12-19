@@ -18,7 +18,6 @@
   // Mỗi icon là MỘT đường path trên lưới 24x24 (nét 1.75, đầu bo tròn).
   // Thêm icon mới: thêm một dòng vào đây rồi dùng <svg data-icon="tên"> hoặc icon('tên').
   const ICONS = {
-    logo:     'M7 4 3 8l4 4M3 8h13M17 20l4-4-4-4M21 16H8',
     wifi:     'M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0M12 19.5h.01',
     'wifi-off': 'M2 9a15 15 0 0 1 4-2.6M10 5.2A15 15 0 0 1 22 9M5.5 12.5a10 10 0 0 1 3.2-2.2M13.5 10a10 10 0 0 1 5 2.5M9 16a5 5 0 0 1 6 0M12 19.5h.01M3 3l18 18',
     refresh:  'M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4',
@@ -31,7 +30,6 @@
     trash:    'M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3',
     copy:     'M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM16 9V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3',
     check:    'M5 12.5l4.5 4.5L19 7.5',
-    paste:    'M9 4h6v3H9zM9 5.5H7a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V6.5a1 1 0 0 0-1-1h-2M9 12h6M9 16h4',
     send:     'M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5 21 3z',
     file:     'M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7zM14 3v4h4',
     'file-text': 'M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7zM14 3v4h4M9 13h6M9 17h6',
@@ -52,7 +50,12 @@
     minus:    'M5 12h14',
     fit:      'M4 9V5a1 1 0 0 1 1-1h4M20 9V5a1 1 0 0 0-1-1h-4M4 15v4a1 1 0 0 0 1 1h4M20 15v4a1 1 0 0 1-1 1h-4',
     search:   'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
-    sort:     'M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3',
+    paperclip: 'M21.4 11l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5',
+    eye:      'M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+    'chevron-down': 'M6 9l6 6 6-6',
+    camera:   'M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+    pin:      'M12 17v5M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.8l-1.8-.9A2 2 0 0 1 15 10.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z',
+    'pin-off': 'M12 17v5M15 9.3V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.9M2 2l20 20M9 9v1.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h11',
     alert:    'M12 8v5M12 16.5h.01M10.3 4.2 2.9 17a2 2 0 0 0 1.7 3h14.8a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z',
   };
 
@@ -112,17 +115,14 @@
   function applyStatic() {
     document.documentElement.lang = lang;
     document.title = t('app.title');
-    document.querySelector('#drop .hint').dataset.i18n = touchDevice ? 'drop.hintTouch' : 'drop.hint';
     document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
     document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => { el.placeholder = t(el.dataset.i18nPlaceholder); });
     document.querySelectorAll('[data-i18n-aria]').forEach((el) => { el.setAttribute('aria-label', t(el.dataset.i18nAria)); });
     document.querySelectorAll('[data-i18n-title]').forEach((el) => { el.title = t(el.dataset.i18nTitle); });
     $('langCode').textContent = lang.toUpperCase();
     $('langSelect').value = lang;
-    buildSortOptions();
     applyTheme();
     setConn(connState);
-    renderExpiry();
   }
 
   async function setLang(code, persist) {
@@ -135,8 +135,7 @@
     }
     if (persist) store.set('ld-lang', lang);
     applyStatic();
-    renderFiles();
-    renderTexts();
+    render();
   }
 
   // ═══════════════════════════ Giao diện sáng/tối ═══════════════════════════
@@ -311,10 +310,12 @@
 
   async function showLock(sess) {
     const s = sess || await getSession();
+    closeMenu(false);
     $('main').hidden = true;
     $('conn').hidden = true;
     $('lock').hidden = false;
-    $('refreshBtn').hidden = true;
+    for (const id of ['refreshBtn', 'searchBtn', 'zipBtn', 'searchBar', 'selBar', 'pinBar']) $(id).hidden = true;
+    $('topBar').hidden = false;
     $('pinInput').inputMode = s.numeric ? 'numeric' : 'text';
     $('pinInput').value = '';
     $('lockError').textContent = '';
@@ -327,8 +328,9 @@
     $('main').hidden = false;
     $('conn').hidden = false;
     $('refreshBtn').hidden = false;
-    renderFiles();
-    renderTexts();
+    $('searchBtn').hidden = false;
+    $('searchBar').hidden = !searchOpen;
+    render();
     connect();
   }
 
@@ -381,164 +383,230 @@
     }
   }, true);
 
-  // ── Tìm kiếm / lọc theo loại / sắp xếp / chọn nhiều (áp dụng cho danh sách file) ──
-  const SORTS = ['date-desc', 'date-asc', 'name-asc', 'name-desc', 'type', 'size-desc', 'size-asc'];
+  // ── Dòng thời gian kiểu chat: văn bản và file xếp theo thời gian, mới nhất ở cuối ──
   const GROUP = { image: 'image', video: 'video', audio: 'audio', pdf: 'doc', text: 'doc', other: 'other' };
   const GROUP_ORDER = ['image', 'video', 'audio', 'doc', 'other'];
-  const selected = new Set();
+  const timeline = $('timeline');
+  const selected = new Set(); // khóa các mục đã chọn: 'f:<tên file>' hoặc 't:<id>'
+  let selecting = false;
   let query = '';
   let kindFilter = 'all';
-  let sortKey = SORTS.includes(store.get('ld-sort')) ? store.get('ld-sort') : 'date-desc';
-  let shownNames = []; // tên các file đang hiển thị, đúng thứ tự trên màn hình
+  let searchOpen = false;
+  let shown = [];       // các mục đang hiển thị, đúng thứ tự trên màn hình
+  let pinned = true;    // đang ở cuối dòng thời gian thì tin mới tự cuộn xuống
+  let rendered = false;
+  let lastTotal = 0;
+  let pins = [];        // khóa các mục đã ghim ('f:<tên>' / 't:<id>'), theo thứ tự ghim
+  let pinIdx = 0;       // mục ghim đang hiện trên thanh ghim
+  let noClickUntil = 0; // nuốt cú "click" sinh ra sau khi nhấn giữ / đóng menu
 
-  const extOf = (n) => { const i = n.lastIndexOf('.'); return i > 0 ? n.slice(i + 1).toLowerCase() : ''; };
-  // Bỏ dấu để gõ "bao cao" vẫn tìm ra "Báo cáo".
+  const fileKey = (name) => `f:${name}`;
+  const textKey = (id) => `t:${id}`;
   const norm = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase();
+  const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  function compareFiles(a, b) {
-    const byName = (x, y) => x.name.localeCompare(y.name, lang, { numeric: true, sensitivity: 'base' });
-    switch (sortKey) {
-      case 'date-asc': return a.timestamp - b.timestamp || byName(a, b);
-      case 'name-asc': return byName(a, b);
-      case 'name-desc': return byName(b, a);
-      case 'size-desc': return b.size - a.size || byName(a, b);
-      case 'size-asc': return a.size - b.size || byName(a, b);
-      case 'type': {
-        const ga = GROUP_ORDER.indexOf(GROUP[kindOf(a.name)]);
-        const gb = GROUP_ORDER.indexOf(GROUP[kindOf(b.name)]);
-        return ga - gb || extOf(a.name).localeCompare(extOf(b.name)) || byName(a, b);
-      }
-      default: return b.timestamp - a.timestamp || byName(a, b);
+  const fmtClock = (ts) => new Date(ts * 1000).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
+  const dayKey = (ts) => { const d = new Date(ts * 1000); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
+
+  // "Hôm nay" / "Hôm qua" / "11 tháng 12" (thêm năm nếu khác năm hiện tại)
+  function dayLabel(ts) {
+    const d = new Date(ts * 1000);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const day = new Date(d);
+    day.setHours(0, 0, 0, 0);
+    const diff = Math.round((day - today) / 86400000);
+    if (diff === 0 || diff === -1) {
+      try {
+        const s = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' }).format(diff, 'day');
+        return s.charAt(0).toLocaleUpperCase(lang) + s.slice(1);
+      } catch { /* dùng ngày đầy đủ */ }
     }
+    const opts = { day: 'numeric', month: 'long' };
+    if (d.getFullYear() !== today.getFullYear()) opts.year = 'numeric';
+    return d.toLocaleDateString(lang, opts);
   }
 
-  function buildSortOptions() {
-    const sel = $('sortSelect');
-    sel.replaceChildren(...SORTS.map((k) => h('option', { value: k, text: t(`sort.${k}`) })));
-    sel.value = sortKey;
+  function expiryText() {
+    if (!maxAgeHours) return '';
+    const n = new Intl.NumberFormat(lang, { maximumFractionDigits: 3 }).format(maxAgeHours);
+    return t('files.expiry', { hours: n });
   }
 
-  function textRow(item, index) {
-    const open = h('button', { type: 'button', class: 'row-open', title: t('preview.open') },
-      h('span', { class: 'tile' }, icon(isUrlText(item.content) ? 'link' : 'text')),
-      h('span', { class: 'row-body' },
-        h('span', { class: 'text', text: item.content }),
-        h('span', { class: 'meta' }, h('span', { text: fmtTime(item.timestamp) }))));
-    open.addEventListener('click', () => openViewer(texts.map((x) => ({ type: 'text', id: x.id })), index, open));
-
-    const del = h('button', {
-      type: 'button', class: 'btn icon-only danger',
-      'aria-label': t('text.delete'), title: t('text.delete'),
-      onclick: () => deleteText(item.id),
-    }, icon('trash'));
-    return h('li', { class: 'row' }, open, h('div', { class: 'actions' }, copyButton(() => item.content), del));
-  }
-
-  function renderTexts() {
-    const list = $('textList');
-    if (!texts.length) {
-      list.replaceChildren(h('li', { class: 'row empty', text: t('texts.empty') }));
-      return;
+  function allItems() {
+    const list = [];
+    for (const f of files.values()) {
+      list.push({ type: 'file', key: fileKey(f.name), ts: f.timestamp, name: f.name, size: f.size, kind: kindOf(f.name) });
     }
-    list.replaceChildren(...texts.map(textRow));
+    for (const x of texts) list.push({ type: 'text', key: textKey(x.id), ts: x.timestamp, id: x.id, content: x.content });
+    list.sort((a, b) => a.ts - b.ts || (a.key < b.key ? -1 : 1));
+    return list;
   }
 
-  function updateSelectionUi() {
-    const sa = $('selectAll');
-    sa.disabled = shownNames.length === 0;
-    sa.checked = shownNames.length > 0 && selected.size === shownNames.length;
-    sa.indeterminate = selected.size > 0 && selected.size < shownNames.length;
-    $('selBar').hidden = selected.size === 0;
-    $('selCount').textContent = t('select.count', { count: selected.size });
-  }
+  const stampEl = (it) => h('span', { class: 'stamp' }, ...(pins.includes(it.key) ? [icon('pin')] : []), h('time', { text: fmtClock(it.ts) }));
 
-  function fileRow(f, index, all) {
-    const open = h('button', { type: 'button', class: 'row-open', title: t('preview.open') },
-      h('span', { class: 'tile' }, icon(KIND_ICON[kindOf(f.name)])),
-      h('span', { class: 'row-body' },
-        h('span', { class: 'name', text: f.name }),
-        h('span', { class: 'meta' },
-          h('span', { text: fmtSize(f.size) }),
-          h('span', { text: fmtTime(f.timestamp) }))));
-    open.addEventListener('click', () => openViewer(all.map((x) => ({ type: 'file', name: x.name })), index, open));
+  const toViewerItem = (it) => (it.type === 'file' ? { type: 'file', name: it.name } : { type: 'text', id: it.id });
 
-    const dl = h('a', { class: 'btn primary', href: downloadUrl(f.name), download: f.name },
-      icon('download'), h('span', { text: t('file.download') }));
-    const del = h('button', {
-      type: 'button', class: 'btn icon-only danger',
-      'aria-label': t('file.delete'), title: t('file.delete'),
-      onclick: (e) => deleteFile(f.name, e.currentTarget),
-    }, icon('trash'));
-
-    const cb = h('input', { type: 'checkbox', 'aria-label': t('select.row', { name: f.name }) });
-    cb.checked = selected.has(f.name);
-    const li = h('li', { class: `row has-check${cb.checked ? ' is-selected' : ''}` },
-      h('label', { class: 'check rowcheck' }, cb, h('span', { class: 'box' }, icon('check'))),
-      open, h('div', { class: 'actions' }, dl, del));
-    cb.addEventListener('change', () => {
-      if (cb.checked) selected.add(f.name); else selected.delete(f.name);
-      li.classList.toggle('is-selected', cb.checked);
-      updateSelectionUi();
-    });
-    return li;
-  }
-
-  function renderExpiry() {
-    const el = $('expiry');
-    if (maxAgeHours) {
-      const n = new Intl.NumberFormat(lang, { maximumFractionDigits: 3 }).format(maxAgeHours);
-      el.textContent = t('files.expiry', { hours: n });
-      el.hidden = false;
+  function msgEl(it) {
+    const isSel = selected.has(it.key);
+    let bubble;
+    if (it.type === 'file') {
+      bubble = h('button', { type: 'button', class: 'bubble file' },
+        h('span', { class: 'tile' }, icon(KIND_ICON[it.kind])),
+        h('span', { class: 'b-body' },
+          h('span', { class: 'name', text: it.name }),
+          h('span', { class: 'meta' },
+            h('span', { text: fmtSize(it.size) }),
+            stampEl(it))));
     } else {
-      el.hidden = true;
+      bubble = h('button', { type: 'button', class: `bubble text${isUrlText(it.content) ? ' is-link' : ''}` },
+        h('span', { class: 'b-text', text: it.content }),
+        stampEl(it));
     }
+    bubble.setAttribute('aria-haspopup', 'menu');
+    if (selecting) {
+      bubble.setAttribute('aria-pressed', String(isSel));
+      bubble.setAttribute('aria-label', t('select.row', { name: it.type === 'file' ? it.name : it.content.slice(0, 80) }));
+    }
+    return h('li', { class: `msg${it.type === 'file' ? ' file' : ''}${isSel ? ' is-selected' : ''}`, 'data-key': it.key },
+      h('span', { class: 'sel-dot', 'aria-hidden': 'true' }, icon('check')), bubble);
   }
 
-  function renderChips(counts, totals) {
+  function render(opts = {}) {
+    const items = allItems();
+    const keys = new Set(items.map((i) => i.key));
+    pins = pins.filter((k) => keys.has(k)); // mục đã bị xóa thì không còn ghim
+    for (const k of selected) if (!keys.has(k)) selected.delete(k);
+    if (selecting && !selected.size) selecting = false;
+
+    // Đếm cho thanh lọc loại (theo từ khóa tìm kiếm hiện tại)
+    const q = query.trim() ? norm(query.trim()) : '';
+    const inQuery = (it) => !q || norm(it.type === 'file' ? it.name : it.content).includes(q);
+    const totals = {}, counts = {};
+    let allCount = 0;
+    for (const it of items) {
+      const ok = inQuery(it);
+      if (ok) allCount++;
+      if (it.type !== 'file') continue;
+      const g = GROUP[it.kind];
+      totals[g] = (totals[g] || 0) + 1;
+      if (ok) counts[g] = (counts[g] || 0) + 1;
+    }
+    if (kindFilter !== 'all' && !totals[kindFilter]) kindFilter = 'all';
+    shown = items.filter((it) => inQuery(it) && (kindFilter === 'all' || (it.type === 'file' && GROUP[it.kind] === kindFilter)));
+
+    const stick = opts.bottom || pinned || !rendered;
+    const frag = document.createDocumentFragment();
+    const note = expiryText();
+    if (note) frag.append(h('li', { class: 'service' }, h('span', { text: note })));
+    if (!items.length) frag.append(h('li', { class: 'empty-chat', text: t('files.empty') }));
+    else if (!shown.length) frag.append(h('li', { class: 'empty-chat', text: t('files.noMatch') }));
+    let group = null, lastDay = '';
+    for (const it of shown) {
+      const dk = dayKey(it.ts);
+      if (dk !== lastDay) {
+        lastDay = dk;
+        group = h('ol', { class: 'msgs' });
+        frag.append(h('li', { class: 'group' }, h('h3', { class: 'day' }, h('span', { text: dayLabel(it.ts) })), group));
+      }
+      group.append(msgEl(it));
+    }
+    timeline.replaceChildren(frag);
+    timeline.classList.toggle('selecting', selecting);
+    if (ctx.key) {
+      const li = [...timeline.querySelectorAll('.msg')].find((el) => el.dataset.key === ctx.key);
+      if (li) li.classList.add('is-ctx'); else closeMenu(false);
+    }
+
+    // Thanh trên: bình thường / đang chọn nhiều
+    $('topBar').hidden = selecting;
+    $('selBar').hidden = !selecting;
+    $('selCount').textContent = t('select.count', { count: selected.size });
+    $('selZip').disabled = ![...selected].some((k) => k.startsWith('f:'));
+    $('zipBtn').hidden = files.size < 2 || locked;
+    $('searchClear').hidden = !query;
+
     const nonEmpty = GROUP_ORDER.filter((g) => totals[g] > 0).length;
     $('chips').hidden = nonEmpty < 2 && kindFilter === 'all'; // chỉ một loại file thì lọc vô nghĩa
     for (const chip of $('chips').children) {
       const kind = chip.dataset.kind;
-      chip.querySelector('.n').textContent = counts[kind];
+      chip.hidden = kind !== 'all' && !totals[kind];
+      chip.querySelector('.n').textContent = String(kind === 'all' ? allCount : (counts[kind] || 0));
       chip.setAttribute('aria-pressed', String(kind === kindFilter));
-      chip.hidden = kind !== 'all' && totals[kind] === 0;
     }
+
+    renderPinBar();
+    rendered = true;
+    if (stick) { timeline.scrollTop = timeline.scrollHeight; pinned = true; }
+    else if (items.length > lastTotal) $('toBottom').classList.add('has-new');
+    lastTotal = items.length;
+    updateToBottom();
   }
 
-  function renderFiles() {
-    const list = $('fileList');
-    const q = norm(query.trim());
-    const counts = { all: 0, image: 0, video: 0, audio: 0, doc: 0, other: 0 }; // theo kết quả tìm kiếm
-    const totals = { image: 0, video: 0, audio: 0, doc: 0, other: 0 };          // toàn bộ file
-    for (const f of files.values()) {
-      const g = GROUP[kindOf(f.name)];
-      totals[g]++;
-      if (!q || norm(f.name).includes(q)) { counts.all++; counts[g]++; }
-    }
-    if (kindFilter !== 'all' && totals[kindFilter] === 0) kindFilter = 'all'; // nhóm đã hết file
-
-    const shown = [...files.values()]
-      .filter((f) => (!q || norm(f.name).includes(q)) && (kindFilter === 'all' || GROUP[kindOf(f.name)] === kindFilter))
-      .sort(compareFiles);
-    shownNames = shown.map((f) => f.name);
-    // Vùng chọn luôn nằm trong số file đang hiển thị: không bao giờ xóa/tải nhầm file đang bị ẩn bởi bộ lọc.
-    const visible = new Set(shownNames);
-    for (const n of [...selected]) if (!visible.has(n)) selected.delete(n);
-
-    const total = files.size;
-    $('fileCount').textContent = total ? (shown.length === total ? `(${total})` : `(${shown.length} / ${total})`) : '';
-    $('zipBtn').hidden = total < 2;
-    $('fileBar').hidden = total === 0;
-    $('searchClear').hidden = !query;
-    renderChips(counts, totals);
-    updateSelectionUi();
-    renderExpiry();
-    if (!total) { list.replaceChildren(h('li', { class: 'row empty', text: t('files.empty') })); return; }
-    if (!shown.length) { list.replaceChildren(h('li', { class: 'row empty', text: t('files.noMatch') })); return; }
-    list.replaceChildren(...shown.map((f, i) => fileRow(f, i, shown)));
+  function updateToBottom() {
+    const gap = timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight;
+    $('toBottom').hidden = gap < 240;
+    if (gap < 24) $('toBottom').classList.remove('has-new');
   }
 
-  // Tải ZIP các file đã chọn: gửi form POST vào iframe ẩn nên trình duyệt ghi thẳng xuống đĩa, không giữ cả ZIP trong RAM.
+  let scrollTimer;
+  timeline.addEventListener('scroll', () => {
+    pinned = timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight < 96;
+    updateToBottom();
+    closeMenu(false);
+    cancelPress();
+    timeline.classList.add('is-scrolling'); // thanh cuộn chỉ hiện khi đang cuộn
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(() => timeline.classList.remove('is-scrolling'), 900);
+  }, { passive: true });
+
+  // Khung chat đổi kích thước (hàng đợi upload, ô soạn tin cao lên, bàn phím ảo) thì giữ nguyên vị trí ở cuối.
+  if (window.ResizeObserver) {
+    new ResizeObserver(() => {
+      if (pinned) timeline.scrollTop = timeline.scrollHeight;
+      updateToBottom();
+    }).observe(timeline);
+  }
+
+  $('toBottom').addEventListener('click', () => {
+    const gap = timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight;
+    // Quãng đường dài thì nhảy thẳng, cuộn mượt cả giây trông rất chậm
+    timeline.scrollTo({ top: timeline.scrollHeight, behavior: reduceMotion() || gap > 2500 ? 'auto' : 'smooth' });
+  });
+
+  // ── Tìm kiếm / lọc theo loại ──
+  function setSearch(open) {
+    searchOpen = open;
+    $('searchBar').hidden = !open;
+    $('searchBtn').setAttribute('aria-expanded', String(open));
+    if (open) { $('searchInput').focus(); return; }
+    query = '';
+    kindFilter = 'all';
+    $('searchInput').value = '';
+    render();
+  }
+
+  // ── Chọn nhiều ──
+  function setSelecting(on) {
+    selecting = on;
+    if (!on) selected.clear();
+    render();
+  }
+
+  function toggleSelect(key) {
+    if (selected.has(key)) selected.delete(key); else selected.add(key);
+    if (!selected.size) selecting = false;
+    render();
+  }
+
+  function selectAllShown() {
+    const all = shown.length > 0 && shown.every((it) => selected.has(it.key));
+    if (all) { setSelecting(false); return; }
+    for (const it of shown) selected.add(it.key);
+    selecting = true;
+    render();
+  }
+
   function downloadSelected(names) {
     if (!names.length) return;
     let frame = document.getElementById('dlFrame');
@@ -555,26 +623,39 @@
     form.remove();
   }
 
+  function triggerDownload(name) {
+    const a = h('a', { href: downloadUrl(name), download: name });
+    a.style.display = 'none';
+    document.body.append(a);
+    a.click();
+    a.remove();
+  }
+
   async function deleteSelected() {
-    const names = shownNames.filter((n) => selected.has(n));
-    if (!names.length) return;
+    const keys = [...selected];
+    if (!keys.length) return;
     const ok = await confirmDialog({
       title: t('dialog.deleteTitle'),
-      message: t('select.confirmDelete', { count: names.length }),
+      message: t('select.confirmDelete', { count: keys.length }),
       confirmLabel: t('file.delete'),
       opener: $('selDelete'),
     });
     if (!ok) return;
     let failed = 0;
-    for (const name of names) {
+    for (const key of keys) {
+      const isFile = key.startsWith('f:');
+      const id = key.slice(2);
       try {
-        const res = await api(`/api/files/${encodeURIComponent(name)}`, { method: 'DELETE' });
-        if (res.ok || res.status === 404) { files.delete(name); selected.delete(name); } else failed++;
+        const res = await api(isFile ? `/api/files/${encodeURIComponent(id)}` : `/api/text/${id}`, { method: 'DELETE' });
         if (locked) return;
+        if (res.ok || res.status === 404) {
+          selected.delete(key);
+          if (isFile) { files.delete(id); viewerRemove((it) => it.type === 'file' && it.name === id); }
+          else { texts = texts.filter((x) => String(x.id) !== id); viewerRemove((it) => it.type === 'text' && String(it.id) === id); }
+        } else failed++;
       } catch { failed++; }
     }
-    renderFiles();
-    for (const n of names) viewerRemove((it) => it.type === 'file' && it.name === n);
+    render();
     if (failed) toast(t('select.failed', { count: failed }));
   }
 
@@ -591,7 +672,7 @@
       const res = await api(`/api/files/${encodeURIComponent(name)}`, { method: 'DELETE' });
       if (!res.ok && res.status !== 404) throw new Error(await errorMessage(res));
       files.delete(name);
-      renderFiles();
+      render();
       viewerRemove((it) => it.type === 'file' && it.name === name);
       return true;
     } catch (e) {
@@ -605,7 +686,7 @@
       const res = await api(`/api/text/${id}`, { method: 'DELETE' });
       if (!res.ok && res.status !== 404) throw new Error(await errorMessage(res));
       texts = texts.filter((x) => x.id !== id);
-      renderTexts();
+      render();
       viewerRemove((it) => it.type === 'text' && it.id === id);
       return true;
     } catch (e) {
@@ -614,12 +695,246 @@
     }
   }
 
-  function addText(item) {
+  function addText(item, mine = false) {
     if (texts.some((x) => x.id === item.id)) return;
     texts.unshift(item);
     texts = texts.slice(0, MAX_TEXTS);
-    renderTexts();
+    render({ bottom: mine });
   }
+
+  // Bấm vào tin nhắn: mở xem trước, cùng danh sách các mục đang hiển thị để lướt qua lại
+  function openItem(key, opener) {
+    const idx = shown.findIndex((i) => i.key === key);
+    if (idx < 0) return;
+    openViewer(shown.map(toViewerItem), idx, opener);
+  }
+
+  // ── Menu tùy chọn: chuột phải (máy tính) / nhấn giữ (điện thoại); bấm thường vẫn là mở xem trước ──
+  const ctx = { el: $('ctx'), key: null, opener: null, at: 0 };
+
+  function ctxItem(iconName, label, run, danger = false) {
+    const b = h('button', { type: 'button', class: `ctx-item${danger ? ' danger' : ''}`, role: 'menuitem', tabindex: '-1' },
+      icon(iconName), h('span', { text: label }));
+    b.addEventListener('click', () => {
+      if (performance.now() - ctx.at < 250) return; // tránh chạm nhầm ngay lúc menu vừa hiện
+      const opener = ctx.opener;
+      closeMenu(false);
+      run(opener);
+    });
+    return b;
+  }
+
+  function menuEntries(it) {
+    const isFile = it.type === 'file';
+    const list = [ctxItem('eye', t('preview.open'), (op) => openItem(it.key, op))];
+    if (isFile) {
+      list.push(ctxItem('download', t('file.download'), () => triggerDownload(it.name)));
+    } else {
+      list.push(ctxItem('copy', t('menu.copyText'), async () => { toast(t((await copyText(it.content)) ? 'copy.done' : 'copy.failed')); }));
+      if (isUrlText(it.content)) {
+        list.push(ctxItem('external', t('preview.openLink'), () => window.open(it.content.trim(), '_blank', 'noopener,noreferrer')));
+      }
+    }
+    const isPinned = pins.includes(it.key);
+    list.push(ctxItem(isPinned ? 'pin-off' : 'pin', t(isPinned ? 'pin.unpin' : 'pin.pin'), () => setPin(it.key, !isPinned)));
+    list.push(ctxItem('check', t('menu.select'), () => { selecting = true; selected.add(it.key); render(); }));
+    list.push(h('div', { class: 'ctx-sep', role: 'separator' }));
+    list.push(ctxItem('trash', t(isFile ? 'file.delete' : 'text.delete'),
+      (op) => (isFile ? deleteFile(it.name, op) : deleteText(it.id)), true));
+    return list;
+  }
+
+  // pt: { x, y } (chuột phải, đặt tại con trỏ) hoặc { anchor } (nhấn giữ / bàn phím, đặt cạnh bong bóng)
+  function openMenu(li, pt) {
+    const it = shown.find((x) => x.key === li.dataset.key);
+    if (!it) return;
+    if (!ctx.el.hidden && ctx.key === it.key) return;
+    closeMenu(false);
+    ctx.key = it.key;
+    ctx.opener = li.querySelector('.bubble');
+    ctx.at = performance.now();
+    li.classList.add('is-ctx');
+    ctx.el.setAttribute('aria-label', t('menu.label'));
+    ctx.el.replaceChildren(...menuEntries(it));
+    ctx.el.hidden = false;
+
+    const m = ctx.el.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth, vh = window.innerHeight, pad = 8;
+    let x, y;
+    if (pt.anchor) {
+      const r = pt.anchor.getBoundingClientRect();
+      x = r.right - m.width;
+      y = r.bottom + 6;
+      if (y + m.height > vh - pad) y = r.top - m.height - 6;
+    } else {
+      x = pt.x; y = pt.y;
+      if (x + m.width > vw - pad) x -= m.width;
+      if (y + m.height > vh - pad) y -= m.height;
+    }
+    x = Math.min(Math.max(pad, x), Math.max(pad, vw - m.width - pad));
+    y = Math.min(Math.max(pad, y), Math.max(pad, vh - m.height - pad));
+    ctx.el.style.left = `${x}px`;
+    ctx.el.style.top = `${y}px`;
+    if (pt.focus) { const first = ctx.el.querySelector('.ctx-item'); if (first) first.focus(); }
+  }
+
+  function closeMenu(restoreFocus) {
+    if (ctx.el.hidden) return;
+    ctx.el.hidden = true;
+    ctx.el.replaceChildren();
+    for (const el of timeline.querySelectorAll('.msg.is-ctx')) el.classList.remove('is-ctx');
+    const o = ctx.opener;
+    ctx.key = null;
+    ctx.opener = null;
+    if (restoreFocus && o && o.isConnected) o.focus();
+  }
+
+  // Bấm ra ngoài thì đóng menu, và nuốt cú click đó để không mở nhầm xem trước
+  document.addEventListener('pointerdown', (e) => {
+    if (ctx.el.hidden || ctx.el.contains(e.target)) return;
+    closeMenu(false);
+    noClickUntil = performance.now() + 400;
+  }, true);
+  window.addEventListener('resize', () => closeMenu(false));
+  window.addEventListener('blur', () => closeMenu(false));
+  document.addEventListener('keydown', (e) => {
+    if (ctx.el.hidden) return;
+    const items = [...ctx.el.querySelectorAll('.ctx-item')];
+    const i = items.indexOf(document.activeElement);
+    const move = (to) => { e.preventDefault(); e.stopImmediatePropagation(); items[(to + items.length) % items.length].focus(); };
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeMenu(true); }
+    else if (e.key === 'ArrowDown') move(i < 0 ? 0 : i + 1);
+    else if (e.key === 'ArrowUp') move(i < 0 ? -1 : i - 1);
+    else if (e.key === 'Home') move(0);
+    else if (e.key === 'End') move(-1);
+    else if (e.key === 'Tab') closeMenu(false);
+  }, true);
+
+  // ── Ghim tin: thanh ghim ở trên khung chat, đồng bộ giữa các thiết bị qua máy chủ ──
+  const pinText = (key) => {
+    if (key.startsWith('f:')) return key.slice(2);
+    const x = texts.find((tx) => String(tx.id) === key.slice(2));
+    return x ? x.content.replace(/\s+/g, ' ').trim().slice(0, 140) : '';
+  };
+  const activePins = () => pins.slice().reverse(); // mới ghim nhất đứng đầu (render() đã bỏ các mục không còn)
+
+  function renderPinBar() {
+    const list = activePins();
+    $('pinBar').hidden = locked || !list.length;
+    if (!list.length) return;
+    if (pinIdx >= list.length) pinIdx = 0;
+    $('pinTitle').textContent = list.length > 1 ? `${t('pin.title')} #${pinIdx + 1}/${list.length}` : t('pin.title');
+    $('pinPreview').textContent = pinText(list[pinIdx]);
+  }
+
+  function findMsg(key) {
+    return [...timeline.querySelectorAll('.msg')].find((el) => el.dataset.key === key);
+  }
+
+  function scrollToKey(key) {
+    let li = findMsg(key);
+    if (!li && (query || kindFilter !== 'all')) { // đang lọc làm mục này bị ẩn: bỏ lọc rồi tìm lại
+      query = '';
+      kindFilter = 'all';
+      $('searchInput').value = '';
+      render();
+      li = findMsg(key);
+    }
+    if (!li) return;
+    li.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' });
+    li.classList.remove('flash');
+    void li.offsetWidth; // chạy lại hiệu ứng nếu bấm liên tiếp
+    li.classList.add('flash');
+    setTimeout(() => li.classList.remove('flash'), 1400);
+  }
+
+  // Bấm vào thanh ghim: nhảy tới tin đang hiển thị trên thanh, rồi chuyển sang tin ghim kế tiếp (nếu có nhiều)
+  function jumpToPin() {
+    const list = activePins();
+    if (!list.length) return;
+    const key = list[pinIdx % list.length];
+    pinIdx = (pinIdx + 1) % list.length;
+    renderPinBar();
+    scrollToKey(key);
+  }
+
+  async function setPin(key, on) {
+    try {
+      const res = await api(`/api/pins/${encodeURIComponent(key)}`, { method: on ? 'PUT' : 'DELETE' });
+      if (!res.ok && res.status !== 404) throw new Error(await errorMessage(res));
+      if (on && res.ok) {
+        if (!pins.includes(key)) pins.push(key);
+        pinIdx = 0;
+      } else {
+        pins = pins.filter((k) => k !== key); // bỏ ghim, hoặc mục đã bị xóa ở nơi khác
+      }
+      render();
+    } catch (e) {
+      if (!locked) toast(e.message || t('err.pin'));
+    }
+  }
+
+  // Chỉ bong bóng mới nhận thao tác; khoảng trống bên cạnh thì bỏ qua (trừ khi đang chọn nhiều: bấm cả hàng để chọn)
+  function msgAt(target) {
+    const li = target.closest('.msg');
+    if (!li) return null;
+    return selecting || target.closest('.bubble') ? li : null;
+  }
+
+  // Bàn phím: phím Menu hoặc Shift+F10 trên bong bóng đang được focus
+  let kbdMenuAt = 0;
+  timeline.addEventListener('keydown', (e) => {
+    if (!(e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))) return;
+    const li = msgAt(e.target);
+    if (!li || selecting) return;
+    e.preventDefault();
+    kbdMenuAt = performance.now();
+    openMenu(li, { anchor: li.querySelector('.bubble'), focus: true });
+  });
+
+  // Chuột phải (và cảm ứng trên Android, nơi nhấn giữ cũng phát sự kiện này)
+  timeline.addEventListener('contextmenu', (e) => {
+    const li = msgAt(e.target);
+    if (!li) return;
+    e.preventDefault();
+    if (selecting) return;
+    const bubble = li.querySelector('.bubble');
+    if (performance.now() - kbdMenuAt < 600 || (e.clientX === 0 && e.clientY === 0)) openMenu(li, { anchor: bubble, focus: true });
+    else if (e.pointerType === 'touch') openMenu(li, { anchor: bubble });
+    else openMenu(li, { x: e.clientX, y: e.clientY });
+  });
+
+  // Nhấn giữ trên màn hình cảm ứng (iOS không phát sự kiện contextmenu nên phải tự bắt)
+  let press = null;
+  function cancelPress() { if (press) { clearTimeout(press.timer); press = null; } }
+  timeline.addEventListener('pointerdown', (e) => {
+    cancelPress();
+    if (e.pointerType === 'mouse' || !e.isPrimary || selecting) return;
+    const li = msgAt(e.target);
+    if (!li) return;
+    press = {
+      x: e.clientX, y: e.clientY,
+      timer: setTimeout(() => {
+        press = null;
+        noClickUntil = performance.now() + 800;
+        if (navigator.vibrate) navigator.vibrate(12);
+        openMenu(li, { anchor: li.querySelector('.bubble') });
+      }, 450),
+    };
+  });
+  timeline.addEventListener('pointermove', (e) => {
+    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) cancelPress();
+  });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) timeline.addEventListener(ev, cancelPress);
+
+  // Bấm thường: mở xem trước (hoặc bật/tắt chọn khi đang ở chế độ chọn nhiều)
+  timeline.addEventListener('click', (e) => {
+    if (performance.now() < noClickUntil) { e.preventDefault(); return; }
+    const li = msgAt(e.target);
+    if (!li) return;
+    if (selecting) { toggleSelect(li.dataset.key); return; }
+    openItem(li.dataset.key, li.querySelector('.bubble'));
+  });
 
   // ═══════════════════════════ Xem trước ═══════════════════════════
   const viewerEl = $('viewer');
@@ -1047,9 +1362,9 @@
       files.clear();
       for (const f of data.files) files.set(f.name, f);
       texts = data.texts;
+      pins = Array.isArray(data.pins) ? data.pins : [];
       maxAgeHours = data.max_age_hours || null;
-      renderFiles();
-      renderTexts();
+      render();
       // Mục đang xem mà đã biến mất thì bỏ đi.
       for (const it of [...V.items]) {
         if (it.type === 'file' && !files.has(it.name)) viewerRemove((x) => x === it);
@@ -1066,11 +1381,11 @@
     switch (ev.type) {
       case 'FileAdded':
         files.set(ev.name, { name: ev.name, size: ev.size, timestamp: ev.timestamp });
-        renderFiles();
+        render();
         break;
       case 'FileDeleted':
         files.delete(ev.name);
-        renderFiles();
+        render();
         viewerRemove((it) => it.type === 'file' && it.name === ev.name);
         break;
       case 'TextAdded':
@@ -1078,8 +1393,17 @@
         break;
       case 'TextDeleted':
         texts = texts.filter((x) => x.id !== ev.id);
-        renderTexts();
+        render();
         viewerRemove((it) => it.type === 'text' && it.id === ev.id);
+        break;
+      case 'Pinned':
+        if (!pins.includes(ev.key)) pins.push(ev.key);
+        pinIdx = 0;
+        render();
+        break;
+      case 'Unpinned':
+        pins = pins.filter((k) => k !== ev.key);
+        render();
         break;
       case 'Resync':
         loadInit();
@@ -1165,7 +1489,7 @@
     finishBatch();
     // Chỉ làm rỗng ô chọn file SAU KHI mọi file đã gửi xong. Trên iOS, file chọn từ thư viện ảnh là bản
     // sao tạm; xóa ô chọn quá sớm có thể làm các file còn chờ trong hàng đợi không đọc được nữa.
-    for (const inp of [$('fileInput'), $('recFallback')]) { try { inp.value = ''; } catch { /* bỏ qua */ } }
+    for (const inp of [$('fileInput'), $('recFallback'), $('photoInput'), $('videoInput')]) { try { inp.value = ''; } catch { /* bỏ qua */ } }
   }
 
   function uploadRow(name, onRetry) {
@@ -1241,7 +1565,7 @@
         if (xhr.status >= 200 && xhr.status < 300) {
           try {
             for (const f of JSON.parse(xhr.responseText).files) files.set(f.name, f);
-            renderFiles();
+            render({ bottom: true });
           } catch { /* SSE sẽ cập nhật */ }
           resolve({ ok: true });
           return;
@@ -1286,7 +1610,7 @@
     $('recLive').hidden = false;
     $('recDone').hidden = true;
     $('recAudio').removeAttribute('src');
-    document.querySelector('.send-tools').hidden = false;
+    $('textForm').hidden = false;
     $('recTime').textContent = '00:00';
   }
 
@@ -1319,7 +1643,7 @@
     };
     mr.start(1000);
 
-    document.querySelector('.send-tools').hidden = true;
+    $('textForm').hidden = true;
     $('recorder').hidden = false;
     $('recLive').hidden = false;
     $('recDone').hidden = true;
@@ -1352,32 +1676,186 @@
   });
   $('recFallback').addEventListener('change', (e) => enqueue(e.target.files));
 
+  // ═══════════════════════════ Chụp ảnh / quay video ═══════════════════════════
+  // Điện thoại: mở app camera của máy (chạy cả khi trang là http thường). Máy tính: camera ngay trong trang
+  // (cần HTTPS hoặc localhost); không có thì mở hộp chọn file lọc theo ảnh/video.
+  const camEl = $('camera');
+  const camVideo = $('camVideo');
+  const cam = { stream: null, rec: null, chunks: [], mode: 'photo', facing: 'user', t0: 0, timer: null, discard: false, opener: null };
+  const canCamera = () => !!(window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+
+  function captureName(prefix, ext) {
+    const d = new Date();
+    return `${prefix}-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.${ext}`;
+  }
+
+  function startCapture(kind) {
+    if (touchDevice || !canCamera()) { $(kind === 'photo' ? 'photoInput' : 'videoInput').click(); return; }
+    openCamera(kind);
+  }
+
+  function setCamMode(mode) {
+    cam.mode = mode;
+    camEl.dataset.mode = mode;
+    for (const b of camEl.querySelectorAll('.cam-mode')) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+  }
+
+  function stopStream() {
+    if (cam.stream) cam.stream.getTracks().forEach((tr) => tr.stop());
+    cam.stream = null;
+    camVideo.srcObject = null;
+  }
+
+  async function startStream() {
+    stopStream();
+    const gum = (audio) => navigator.mediaDevices.getUserMedia({ video: { facingMode: cam.facing }, audio });
+    let stream;
+    try {
+      stream = await gum(cam.mode === 'video');
+    } catch (e) {
+      if (cam.mode !== 'video') throw e;
+      stream = await gum(false); // không cho dùng micro thì vẫn quay video không tiếng
+    }
+    if (camEl.hidden) { stream.getTracks().forEach((tr) => tr.stop()); return; } // đã đóng trong lúc chờ cấp quyền
+    cam.stream = stream;
+    camVideo.srcObject = stream;
+    camVideo.style.transform = cam.facing === 'user' ? 'scaleX(-1)' : ''; // xem trước như soi gương, ảnh lưu thì không lật
+    try { await camVideo.play(); } catch { /* bị chặn tự phát: vẫn bấm chụp được */ }
+    try {
+      const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+      $('camFlip').hidden = cams.length < 2 || !!cam.rec;
+    } catch { $('camFlip').hidden = true; }
+  }
+
+  async function openCamera(kind) {
+    cam.opener = document.activeElement;
+    setCamMode(kind);
+    camEl.hidden = false;
+    camEl.classList.remove('recording');
+    document.documentElement.classList.add('camera-open');
+    camEl.focus();
+    try { await startStream(); } catch { toast(t('camera.error')); closeCamera(); }
+  }
+
+  function closeCamera() {
+    clearInterval(cam.timer);
+    if (cam.rec && cam.rec.state !== 'inactive') { cam.discard = true; cam.rec.stop(); return; } // onstop sẽ gọi lại hàm này
+    stopStream();
+    camEl.hidden = true;
+    camEl.classList.remove('recording');
+    $('camTime').hidden = true;
+    document.documentElement.classList.remove('camera-open');
+    cam.rec = null;
+    cam.discard = false;
+    const o = cam.opener;
+    cam.opener = null;
+    if (o && o.isConnected && o.focus) o.focus();
+  }
+
+  function takePhoto() {
+    const w = camVideo.videoWidth, ht = camVideo.videoHeight;
+    if (!w || !ht) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = ht;
+    canvas.getContext('2d').drawImage(camVideo, 0, 0, w, ht);
+    canvas.toBlob((blob) => {
+      if (blob) enqueue([new File([blob], captureName('photo', 'jpg'), { type: 'image/jpeg' })]);
+      closeCamera();
+    }, 'image/jpeg', 0.92);
+  }
+
+  function startVideo() {
+    if (!window.MediaRecorder || !cam.stream) { toast(t('camera.error')); return; }
+    const type = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4']
+      .find((m) => MediaRecorder.isTypeSupported(m));
+    let rec;
+    try { rec = type ? new MediaRecorder(cam.stream, { mimeType: type }) : new MediaRecorder(cam.stream); }
+    catch { toast(t('camera.error')); return; }
+    cam.rec = rec;
+    cam.chunks = [];
+    cam.discard = false;
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) cam.chunks.push(e.data); };
+    rec.onstop = () => {
+      const mime = (rec.mimeType || type || 'video/webm').split(';')[0];
+      const blob = new Blob(cam.chunks, { type: mime });
+      const keep = !cam.discard && blob.size > 0;
+      cam.rec = null;
+      cam.chunks = [];
+      if (keep) enqueue([new File([blob], captureName('video', mime.includes('mp4') ? 'mp4' : 'webm'), { type: mime })]);
+      closeCamera();
+    };
+    rec.start(1000);
+    camEl.classList.add('recording');
+    $('camFlip').hidden = true;
+    $('camTime').hidden = false;
+    $('camTime').textContent = '00:00';
+    cam.t0 = Date.now();
+    cam.timer = setInterval(() => {
+      const s = Math.floor((Date.now() - cam.t0) / 1000);
+      $('camTime').textContent = `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
+    }, 250);
+  }
+
+  function onShutter() {
+    if (cam.mode === 'photo') { takePhoto(); return; }
+    if (cam.rec && cam.rec.state === 'recording') { clearInterval(cam.timer); cam.rec.stop(); } else startVideo();
+  }
+
+  async function flipCamera() {
+    if (cam.rec) return;
+    cam.facing = cam.facing === 'user' ? 'environment' : 'user';
+    try { await startStream(); } catch { toast(t('camera.error')); }
+  }
+
+  async function changeCamMode(mode) {
+    if (cam.rec || mode === cam.mode) return;
+    setCamMode(mode);
+    try { await startStream(); } catch { toast(t('camera.error')); closeCamera(); }
+  }
+
+  $('photoBtn').addEventListener('click', () => startCapture('photo'));
+  $('videoBtn').addEventListener('click', () => startCapture('video'));
+  $('photoInput').addEventListener('change', (e) => enqueue(e.target.files));
+  $('videoInput').addEventListener('change', (e) => enqueue(e.target.files));
+  $('camClose').addEventListener('click', closeCamera);
+  $('camShutter').addEventListener('click', onShutter);
+  $('camFlip').addEventListener('click', flipCamera);
+  $('camModes').addEventListener('click', (e) => {
+    const b = e.target.closest('.cam-mode');
+    if (b) changeCamMode(b.dataset.mode);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !camEl.hidden) { e.preventDefault(); e.stopImmediatePropagation(); closeCamera(); }
+  }, true);
+
   // ═══════════════════════════ Sự kiện giao diện ═══════════════════════════
-  const drop = $('drop');
+  const drop = $('drop'); // lớp phủ hiện khi kéo file vào cửa sổ
   const input = $('fileInput');
 
+  $('attachBtn').addEventListener('click', () => input.click());
   input.addEventListener('change', () => enqueue(input.files));
 
   const hasFiles = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
   let depth = 0;
   window.addEventListener('dragenter', (e) => {
-    if (!hasFiles(e)) return;
+    if (!hasFiles(e) || locked) return;
     e.preventDefault();
     depth++;
-    drop.classList.add('is-over');
+    drop.hidden = false;
   });
   window.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
   window.addEventListener('dragleave', (e) => {
     if (!hasFiles(e)) return;
     depth = Math.max(0, depth - 1);
-    if (!depth) drop.classList.remove('is-over');
+    if (!depth) drop.hidden = true;
   });
   window.addEventListener('drop', (e) => {
     if (!hasFiles(e)) return;
     e.preventDefault();
     depth = 0;
-    drop.classList.remove('is-over');
-    enqueue(e.dataTransfer.files);
+    drop.hidden = true;
+    if (!locked) enqueue(e.dataTransfer.files);
   });
 
   // Dán ảnh/file từ clipboard (ví dụ ảnh chụp màn hình) bằng Ctrl+V.
@@ -1386,14 +1864,24 @@
     if (list && list.length) { e.preventDefault(); enqueue(list); }
   });
 
+  // ── Ô soạn tin ──
   const form = $('textForm');
   const textInput = $('textInput');
   const sendBtn = $('sendBtn');
 
+  // Hiện nút Gửi khi có chữ (không thì hiện nút ghi âm) và tự giãn chiều cao ô nhập
+  function syncComposer() {
+    form.classList.toggle('has-text', textInput.value.trim() !== '');
+    textInput.style.height = 'auto';
+    textInput.style.height = `${textInput.scrollHeight}px`;
+    textInput.style.overflowY = textInput.scrollHeight > textInput.clientHeight + 1 ? 'auto' : 'hidden';
+  }
+  textInput.addEventListener('input', syncComposer);
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const content = textInput.value.trim();
-    if (!content) return;
+    if (!content || sendBtn.disabled) return;
     sendBtn.disabled = true;
     try {
       const res = await api('/api/text', {
@@ -1402,8 +1890,10 @@
         body: JSON.stringify({ content }),
       });
       if (!res.ok) throw new Error(await errorMessage(res));
-      addText(await res.json());
+      addText(await res.json(), true);
       textInput.value = '';
+      syncComposer();
+      if (!touchDevice) textInput.focus();
     } catch (err) {
       if (!locked) toast(err.message || t('err.send'));
     } finally {
@@ -1411,19 +1901,11 @@
     }
   });
 
+  // Máy tính: Enter gửi, Shift+Enter xuống dòng (như Telegram). Điện thoại: Enter xuống dòng, bấm nút Gửi.
+  // Ctrl/Cmd+Enter luôn gửi. Bỏ qua khi đang gõ dở bằng bộ gõ (Telex, IME...).
   textInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) form.requestSubmit();
-  });
-
-  $('pasteBtn').addEventListener('click', async () => {
-    if (navigator.clipboard && navigator.clipboard.readText && window.isSecureContext) {
-      try {
-        const text = await navigator.clipboard.readText();
-        if (text) { textInput.value = text; textInput.focus(); return; }
-      } catch { /* bị từ chối quyền */ }
-    }
-    textInput.focus();
-    toast(t('paste.blocked'));
+    if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+    if (e.ctrlKey || e.metaKey || (!e.shiftKey && !touchDevice)) { e.preventDefault(); form.requestSubmit(); }
   });
 
   $('refreshBtn').addEventListener('click', async () => {
@@ -1436,26 +1918,42 @@
     applyTheme();
   });
 
-  // Thanh công cụ danh sách file
-  $('searchInput').addEventListener('input', (e) => { query = e.target.value; renderFiles(); });
+  // ── Tìm kiếm + lọc ──
+  $('searchBtn').addEventListener('click', () => setSearch(!searchOpen));
+  $('searchClose').addEventListener('click', () => setSearch(false));
+  $('searchInput').addEventListener('input', (e) => { query = e.target.value; render(); });
   $('searchInput').addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && query) { e.preventDefault(); e.target.value = ''; query = ''; renderFiles(); }
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    if (query) { e.target.value = ''; query = ''; render(); } else setSearch(false);
   });
-  $('searchClear').addEventListener('click', () => { $('searchInput').value = ''; query = ''; renderFiles(); $('searchInput').focus(); });
+  $('searchClear').addEventListener('click', () => { $('searchInput').value = ''; query = ''; render(); $('searchInput').focus(); });
   $('chips').addEventListener('click', (e) => {
     const chip = e.target.closest('.chip');
     if (!chip) return;
     kindFilter = chip.dataset.kind;
-    renderFiles();
+    render();
   });
-  $('sortSelect').addEventListener('change', (e) => { sortKey = e.target.value; store.set('ld-sort', sortKey); renderFiles(); });
-  $('selectAll').addEventListener('change', (e) => {
-    if (e.target.checked) shownNames.forEach((n) => selected.add(n)); else selected.clear();
-    renderFiles();
+
+  // ── Thanh chọn nhiều ──
+  $('selectAll').addEventListener('click', selectAllShown);
+  $('selClear').addEventListener('click', () => setSelecting(false));
+  $('selZip').addEventListener('click', () => {
+    downloadSelected(shown.filter((it) => it.type === 'file' && selected.has(it.key)).map((it) => it.name));
   });
-  $('selClear').addEventListener('click', () => { selected.clear(); renderFiles(); });
-  $('selZip').addEventListener('click', () => downloadSelected(shownNames.filter((n) => selected.has(n))));
   $('selDelete').addEventListener('click', deleteSelected);
+
+  // ── Thanh ghim ──
+  $('pinJump').addEventListener('click', jumpToPin);
+  $('pinUnpin').addEventListener('click', () => {
+    const list = activePins();
+    if (list.length) setPin(list[pinIdx % list.length], false);
+  });
+  document.addEventListener('keydown', (e) => { // Esc thoát chế độ chọn nhiều
+    if (e.key !== 'Escape' || !selecting || !viewerEl.hidden || !dlg.el.hidden || !ctx.el.hidden || !camEl.hidden) return;
+    e.preventDefault();
+    setSelecting(false);
+  });
 
   $('langSelect').addEventListener('change', (e) => setLang(e.target.value, true));
 
@@ -1496,7 +1994,7 @@
     if (lang !== 'en') {
       try { dict = await fetchDict(lang); } catch { lang = 'en'; dict = base; }
     }
-    $('recNote').hidden = canRecordInPage();
+    syncComposer();
     applyStatic();
     document.documentElement.classList.add('ready');
 

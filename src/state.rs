@@ -47,10 +47,39 @@ pub struct TextItem {
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "type")]
 pub enum SystemEvent {
-    FileAdded { name: String, size: u64, timestamp: u64 },
-    FileDeleted { name: String },
-    TextAdded { id: u64, content: String, timestamp: u64 },
-    TextDeleted { id: u64 },
+    FileAdded {
+        name: String,
+        size: u64,
+        timestamp: u64,
+    },
+    FileDeleted {
+        name: String,
+    },
+    TextAdded {
+        id: u64,
+        content: String,
+        timestamp: u64,
+    },
+    TextDeleted {
+        id: u64,
+    },
+    /// `key` có dạng `f:<tên file>` hoặc `t:<id>` (xem `file_pin_key`, `text_pin_key`).
+    Pinned {
+        key: String,
+    },
+    Unpinned {
+        key: String,
+    },
+}
+
+/// Khóa ghim của một file.
+pub fn file_pin_key(name: &str) -> String {
+    format!("f:{name}")
+}
+
+/// Khóa ghim của một tin nhắn văn bản.
+pub fn text_pin_key(id: u64) -> String {
+    format!("t:{id}")
 }
 
 /// CRC32 của một file, chỉ dùng được khi cả kích thước lẫn thời gian sửa đổi còn khớp.
@@ -64,6 +93,8 @@ struct CrcEntry {
 pub struct AppState {
     pub tx: broadcast::Sender<SystemEvent>,
     pub text_history: RwLock<VecDeque<TextItem>>,
+    /// Các mục đã ghim, theo thứ tự ghim (cũ nhất trước). Chỉ lưu trong bộ nhớ, như lịch sử văn bản.
+    pins: RwLock<Vec<String>>,
     pub storage_path: PathBuf,
     pub max_text_history: usize,
     /// Tuần tự hóa bước "chọn tên cuối + đổi tên" để hai upload trùng tên không ghi đè nhau.
@@ -88,6 +119,7 @@ impl AppState {
         Arc::new(Self {
             tx,
             text_history: RwLock::new(VecDeque::new()),
+            pins: RwLock::new(Vec::new()),
             storage_path,
             max_text_history,
             finalize_lock: Mutex::new(()),
@@ -102,6 +134,34 @@ impl AppState {
     pub fn publish(&self, event: SystemEvent) {
         // Lỗi nghĩa là chưa có ai đang lắng nghe, không cần xử lý.
         let _ = self.tx.send(event);
+    }
+
+    // ── Ghim ──
+
+    pub fn pins(&self) -> Vec<String> {
+        self.pins.read().unwrap().clone()
+    }
+
+    pub fn is_pinned(&self, key: &str) -> bool {
+        self.pins.read().unwrap().iter().any(|k| k == key)
+    }
+
+    /// Trả về `true` nếu có thay đổi (ghim lại mục đã ghim thì không đổi gì).
+    pub fn pin(&self, key: &str) -> bool {
+        let mut pins = self.pins.write().unwrap();
+        if pins.iter().any(|k| k == key) {
+            return false;
+        }
+        pins.push(key.to_owned());
+        true
+    }
+
+    /// Trả về `true` nếu mục đó đang được ghim và đã bị bỏ ghim.
+    pub fn unpin(&self, key: &str) -> bool {
+        let mut pins = self.pins.write().unwrap();
+        let before = pins.len();
+        pins.retain(|k| k != key);
+        pins.len() != before
     }
 
     pub fn next_text_id(&self) -> u64 {
@@ -131,5 +191,23 @@ impl AppState {
 
     pub fn forget_crc(&self, name: &str) {
         self.crc_cache.lock().unwrap().remove(name);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pins_keep_order_and_ignore_duplicates() {
+        let state = AppState::new(PathBuf::from("."), 10, None, None);
+        assert!(state.pin(&file_pin_key("a.txt")));
+        assert!(state.pin(&text_pin_key(7)));
+        assert!(!state.pin(&file_pin_key("a.txt")), "ghim lại không được đổi gì");
+        assert_eq!(state.pins(), vec!["f:a.txt".to_owned(), "t:7".to_owned()]);
+        assert!(state.is_pinned("t:7"));
+        assert!(state.unpin("t:7"));
+        assert!(!state.unpin("t:7"), "bỏ ghim lần hai không đổi gì");
+        assert_eq!(state.pins(), vec!["f:a.txt".to_owned()]);
     }
 }

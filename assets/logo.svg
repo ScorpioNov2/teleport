@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="100%" stop-color="#172033"/>
+    </linearGradient>
+    <linearGradient id="portalGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="50%" stop-color="#06B6D4"/>
+      <stop offset="100%" stop-color="#67E8F9"/>
+    </linearGradient>
+    <linearGradient id="arrowGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.15"/>
+      <stop offset="45%" stop-color="#06B6D4" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#E0F2FE" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="trailGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#22D3EE" stop-opacity="0.7"/>
+    </linearGradient>
+    <filter id="neonGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="10" result="blur"/>
+      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+    </filter>
+    <filter id="softBlur" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="1.5"/>
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)"/>
+
+  <g>
+    <circle cx="88" cy="112" r="1.5" fill="#7DD3FC" fill-opacity="0.3"/>
+    <circle cx="154" cy="76" r="2" fill="#38BDF8" fill-opacity="0.4"/>
+    <circle cx="242" cy="68" r="1.5" fill="#BAE6FD" fill-opacity="0.25"/>
+    <circle cx="436" cy="92" r="2" fill="#7DD3FC" fill-opacity="0.35"/>
+    <circle cx="448" cy="238" r="1.5" fill="#38BDF8" fill-opacity="0.3"/>
+    <circle cx="432" cy="342" r="2" fill="#BAE6FD" fill-opacity="0.35"/>
+    <circle cx="388" cy="436" r="1.5" fill="#7DD3FC" fill-opacity="0.25"/>
+    <circle cx="268" cy="456" r="2" fill="#38BDF8" fill-opacity="0.35"/>
+    <circle cx="118" cy="422" r="1.8" fill="#BAE6FD" fill-opacity="0.3"/>
+    <circle cx="68" cy="316" r="1.5" fill="#7DD3FC" fill-opacity="0.25"/>
+    <circle cx="72" cy="204" r="2" fill="#38BDF8" fill-opacity="0.35"/>
+    <circle cx="116" cy="156" r="2.5" fill="#BAE6FD" fill-opacity="0.55"/>
+    <circle cx="312" cy="84" r="2.2" fill="#7DD3FC" fill-opacity="0.5"/>
+    <circle cx="424" cy="176" r="2.5" fill="#E0F2FE" fill-opacity="0.5"/>
+    <circle cx="404" cy="396" r="2.2" fill="#7DD3FC" fill-opacity="0.45"/>
+    <circle cx="164" cy="444" r="2.5" fill="#38BDF8" fill-opacity="0.5"/>
+    <circle cx="84" cy="264" r="2.2" fill="#BAE6FD" fill-opacity="0.45"/>
+    <circle cx="192" cy="208" r="1.6" fill="#7DD3FC" fill-opacity="0.4"/>
+    <circle cx="236" cy="162" r="2" fill="#BAE6FD" fill-opacity="0.45"/>
+    <circle cx="152" cy="252" r="1.5" fill="#38BDF8" fill-opacity="0.35"/>
+    <circle cx="174" cy="276" r="1.8" fill="#E0F2FE" fill-opacity="0.4"/>
+    <circle cx="212" cy="242" r="1.4" fill="#7DD3FC" fill-opacity="0.5"/>
+    <circle cx="256" cy="312" r="1.6" fill="#BAE6FD" fill-opacity="0.4"/>
+    <circle cx="298" cy="288" r="2" fill="#38BDF8" fill-opacity="0.45"/>
+    <circle cx="336" cy="254" r="1.5" fill="#7DD3FC" fill-opacity="0.35"/>
+    <circle cx="226" cy="364" r="1.8" fill="#BAE6FD" fill-opacity="0.35"/>
+    <circle cx="284" cy="348" r="1.5" fill="#38BDF8" fill-opacity="0.3"/>
+  </g>
+
+  <circle cx="242" cy="270" r="144" fill="none" stroke="url(#portalGrad)" stroke-width="22" stroke-dasharray="585 320" stroke-linecap="round" transform="rotate(14 242 270)" filter="url(#neonGlow)"/>
+  <circle cx="242" cy="270" r="90" fill="none" stroke="#38BDF8" stroke-width="7" stroke-opacity="0.35" stroke-dasharray="360 210" stroke-linecap="round" transform="rotate(10 242 270)"/>
+
+  <polygon points="164,334 344,154 358,168 178,348" fill="url(#trailGrad)"/>
+  <line x1="184" y1="296" x2="264" y2="216" stroke="url(#trailGrad)" stroke-width="6.5" stroke-linecap="round"/>
+  <line x1="216" y1="328" x2="296" y2="248" stroke="url(#trailGrad)" stroke-width="6.5" stroke-linecap="round"/>
+
+  <path d="M186 326 L384 128 M384 128 H302 M384 128 V210" fill="none" stroke="url(#arrowGrad)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#neonGlow)"/>
+
+  <g filter="url(#softBlur)">
+    <circle cx="264" cy="216" r="5.5" fill="#E0F2FE" fill-opacity="0.95"/>
+    <circle cx="296" cy="248" r="5.5" fill="#E0F2FE" fill-opacity="0.95"/>
+  </g>
+</svg>

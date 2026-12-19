@@ -102,6 +102,16 @@ async fn main() {
         None => println!("  (Không vẽ được mã QR)"),
     }
     println!("  Quét mã QR hoặc mở: {url}");
+    // Máy có nhiều card mạng (Wi-Fi + dây, VPN...) thì in thêm các địa chỉ khác để thử khi địa chỉ chính không vào được.
+    if cfg.ip.is_none() {
+        let others: Vec<_> = network::lan_candidates().into_iter().filter(|c| c.ip != ip).collect();
+        if !others.is_empty() {
+            println!("  Nếu địa chỉ trên không vào được, thử:");
+            for c in &others {
+                println!("    http://{}:{port}   ({})", c.ip, c.name);
+            }
+        }
+    }
     if let Some(p) = &pin {
         println!("  Mã PIN: {p}   (mã QR đã kèm PIN)");
     }
@@ -110,6 +120,11 @@ async fn main() {
     }
     if ip == Ipv4Addr::LOCALHOST {
         println!("  Không tìm thấy mạng LAN. Chỉ truy cập được trên chính máy này.");
+    } else {
+        if !network::is_private(ip) {
+            println!("  Lưu ý: địa chỉ này không thuộc dải mạng nội bộ (thường gặp ở Wi-Fi trường học, công cộng).");
+        }
+        println!("  Điện thoại không vào được? Xem mục Troubleshooting trong README.");
     }
     println!("  Nhấn Ctrl+C để dừng.\n");
 

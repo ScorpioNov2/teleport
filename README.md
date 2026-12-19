@@ -52,17 +52,21 @@ Inside a container, auto-detected IPs resolve to Docker's internal network, whic
 
 ## Features
 
-- **Send files**: Drag and drop, tap to select multiple files, or paste images with `Ctrl+V`. Uploads files one by one with a progress bar and transfer speed, automatically retries up to 3 times on unstable connections, provides a **Retry** button, and shows overall batch progress ("Uploaded 12 / 33").
-- **Send text/links**: Includes **Copy** and **Delete** buttons, syncing automatically across all connected devices.
-- **Tap to preview** (files or text): Images, video, audio, PDF, and text/source code. Features previous/next buttons, `←` `→` arrow keys, horizontal swipe, `Esc` key, and the phone's Back button to close. Navigation follows the currently filtered/sorted list.
+- **Telegram-style chat**: One full-screen timeline where text and files appear as compact bubbles in time order (newest at the bottom, grouped by day), on a gradient background with a doodle pattern that is recoloured for the light and dark themes. Files show only an icon, name, and size, and long texts are clamped to 3 lines, so the list stays short; open an item to see everything.
+- **Send files**: Drag and drop onto the window, use the 📎 button to select multiple files, or paste images with `Ctrl+V`. Uploads files one by one with a progress bar and transfer speed, automatically retries up to 3 times on unstable connections, provides a **Retry** button, and shows overall batch progress ("Uploaded 12 / 33").
+- **Send text/links**: Type in the composer at the bottom (`Enter` sends and `Shift+Enter` adds a new line on computers; on phones `Enter` adds a new line and the send button sends). Syncs automatically across all connected devices.
+- **Options menu**: **Right-click** a bubble on a computer, or **press and hold** it on a phone, to open a menu (Preview, Download, Copy text, Open link, Pin, Select, Delete). A normal click or tap on the bubble still opens the preview; clicking the empty space beside it does nothing. The context-menu key / `Shift+F10` works too.
+- **Pin**: Pin any file or text from the options menu. Pinned items show a pin next to their time and appear in a bar under the header (tap it to jump to the item; with several pins each tap goes to the next one). Pins are shared by all devices, are kept in memory only (cleared when Teleport stops), and **pinned files are not removed by `--max-age`**.
+- **Camera**: The camera and video buttons next to the message box take a photo or record a video and send it straight away. On phones they open the device's own camera app (works over plain `http://`); on computers they open an in-page camera, which the browser only allows over **HTTPS or localhost** (otherwise a file picker filtered to images/videos opens instead).
+- **Tap to preview** (files or text): Images, video, audio, PDF, and text/source code. Features previous/next buttons, `←` `→` arrow keys, horizontal swipe, `Esc` key, and the phone's Back button to close. Navigation follows the currently displayed list.
 - **Image viewer**: Automatically **fits to screen** (never overflows), supports zoom via mouse wheel / pinch-to-zoom / `+−` buttons / `+ − 0 1` keys, double-tap to zoom, and pan with boundary clamping up to 800%. Small images are never upscaled beyond their native resolution.
-- **Search, filter, sort, and multi-select**: Case- and accent-insensitive filename search (`"bao cao"` matches `"Báo cáo"`), filter by category (images, video, audio, documents, other, with item counts), sort by newest/oldest, name A–Z/Z–A (natural sort: `IMG_2` before `IMG_10`), type, or size. **Select all** to download as ZIP or batch-delete. Selection stays scoped to currently visible files.
+- **Search, filter, and multi-select**: The 🔍 button searches file names and text, case- and accent-insensitively (`"bao cao"` matches `"Báo cáo"`), and filters by category (images, video, audio, documents, other, with item counts). Choose **Select** from the options menu to select several items, then use **Select all**, **Download ZIP** (files), or **Delete**.
 - **Custom confirmation modal**: Replaces native browser `confirm()` dialogs (keyboard-accessible, focus-trapped, and works over the preview modal).
 - **Voice recording**: Record directly in the browser and play back before sending (see "Note on voice recording" below).
 - **Download ZIP**: Download all files or selected files only as a streamed archive (zero RAM overhead) with a pre-calculated total size so browsers can display download progress. Supports ZIP64 (over 4 GiB).
 - **PIN protection** (`--pin`): Sessions secured via `HttpOnly` + `SameSite=Strict` cookies; each IP is limited to 5 failed attempts before a 60-second lockout. The terminal QR code embeds the PIN for instant access upon scanning.
 - **Auto-cleanup** (`--max-age`): File age is measured from the moment it appears in the target directory.
-- **UI**: Available in English, Tiếng Việt, and Русский; Light/Dark/Auto themes; responsive down to 320 px; minimum 44 px touch targets; all icons rendered via SVG paths.
+- **UI**: Available in English, Tiếng Việt, and Русский; Light/Dark/Auto themes; full-window layout, responsive down to 320 px; minimum 44 px touch targets; thin theme-coloured scrollbars; all icons rendered via SVG paths.
 
 ## Development
 
@@ -115,6 +119,7 @@ First-time setup note: newly pushed images on GitHub Packages default to private
 ```text
 src/       main  config  state  handlers  serve  zip  mime  auth  cleanup  network  i18n
 assets/    index.html  style.css  app.js  i18n/{en,vi,ru}.json
+           logo.svg  favicon.png  apple-touch-icon.png  pattern.svg   (logo, icons, chat background pattern)
 .github/   workflows/{ci,build,release}.yml  dependabot.yml
 Dockerfile   (scratch image containing only a single static executable)
 ```
@@ -132,11 +137,28 @@ Dockerfile   (scratch image containing only a single static executable)
 | DELETE | `/api/files/:name` | Delete a file |
 | POST | `/api/text` | Send text/link (`{"content": "..."}`) |
 | DELETE | `/api/text/:id` | Delete a text entry |
+| PUT, DELETE | `/api/pins/:key` | Pin / unpin an item; `key` is `f:<file name>` or `t:<text id>` (URL-encoded), pins are listed in `/api/init` and broadcast as `Pinned` / `Unpinned` events |
 | GET | `/api/events` | Real-time SSE synchronization stream |
 | GET, POST | `/api/session`, `/api/login` | Session status and PIN login (public) |
 | GET | `/api/locales`, `/i18n/:code` | Available languages and translation payloads (public) |
 
 When PIN protection is enabled, all data routes return `401 {"code":"unauthorized"}` if unauthenticated. Error responses follow `{"code": "...", "error": "..."}`; the UI translates messages based on `code`.
+
+## Troubleshooting: the phone cannot connect
+
+Teleport is a small web server on your computer, so the phone has to reach the computer's address **directly**. Same-home Wi-Fi usually allows that; school, office, and café networks often do not. This is *not* a NAT problem (NAT only matters across the Internet, not between two devices on one network). The usual causes, most likely first:
+
+1. **Client isolation** (also called AP isolation) on the Wi-Fi. The network deliberately stops devices from talking to each other, so nothing you do in Teleport can fix it. Use a network you control instead:
+   - Turn on the **Mobile hotspot** on the computer (Windows: *Settings → Network & internet → Mobile hotspot*; macOS: *Internet Sharing*) and join the phone to it. This needs no Internet at all, and Teleport will print the new address (usually `192.168.137.1` on Windows).
+   - Or turn on the phone's hotspot and join the computer to it.
+   - Or, if you must stay on the school network, reach the computer through a tunnel such as [Tailscale](https://tailscale.com/) or `cloudflared tunnel --url http://localhost:8080`. A tunnel puts Teleport on the Internet, so **always start it with `--pin auto`**. (A tunnel that gives you an `https://` address also enables in-page recording and the in-page camera.)
+2. **Windows Firewall treats the school Wi-Fi as a *Public* network.** When Teleport first started, Windows asked which networks to allow; if only *Private* was ticked (home), the same program is blocked on Public networks. Fix it either way:
+   - *Windows Security → Firewall & network protection → Allow an app through firewall → Change settings →* tick **Public** next to `teleport.exe`; or
+   - run once in an **administrator** PowerShell: `New-NetFirewallRule -DisplayName "Teleport" -Direction Inbound -Program "C:\path\to\teleport.exe" -Action Allow -Profile Any`
+3. **Wrong address.** A computer with Wi-Fi + Ethernet + VPN/virtual adapters has several addresses. Teleport prints the best one and lists the others under *"Nếu địa chỉ trên không vào được, thử"*; try each one, or force one with `--ip`. Addresses that are not private ranges (public or `100.64.x.x`, common on campus networks) are now used when nothing better exists, with a warning in the banner.
+4. **Computer and phone are on different networks**, e.g. the computer on the campus wired network and the phone on Wi-Fi (often separate VLANs), or the phone on mobile data. Put both on the same Wi-Fi.
+
+Quick test: open the address Teleport printed **in the computer's own browser** (not `localhost`). If that works but the phone times out, it is cause 1 or 2.
 
 ## Preview Security
 
@@ -145,8 +167,8 @@ Uploaded files are never executed as web pages within this origin: HTML, JS, CSS
 ## Notes
 
 - **Without a PIN, anyone on the same network can view, download, upload, and delete files.** Use `--pin auto` on shared networks. PINs and cookies are transmitted over plain HTTP, so this only deters casual users rather than network eavesdroppers.
-- **Note on voice recording:** Browsers only allow microphone access over **HTTPS or localhost**. Opening `http://localhost:8080` directly on the host machine running Teleport enables in-browser recording. On mobile devices accessing via `http://192.168.x.x`, this button opens the device's native voice recorder (Android) or file picker (iPhone).
-- Over plain `http://` (excluding `localhost`), the **Paste** button cannot read the clipboard due to browser security restrictions, though the **Copy** button continues to work.
-- Text entries are stored in RAM and are cleared when the program stops; files are persisted in the storage directory.
+- **Note on voice recording and the in-page camera:** Browsers only allow microphone and camera access over **HTTPS or localhost**. Opening `http://localhost:8080` directly on the host machine running Teleport enables in-browser recording. On mobile devices accessing via `http://192.168.x.x`, the microphone button opens the device's native voice recorder (Android) or file picker (iPhone), and the camera buttons open the device's camera app.
+- Over plain `http://` (excluding `localhost`), the browser may refuse the **Copy text** menu item due to clipboard security restrictions; Teleport then falls back to the legacy copy method, and you can always open the item and select the text manually.
+- Text entries and pins are stored in RAM and are cleared when the program stops; files are persisted in the storage directory.
 - Files manually copied into the storage directory will appear after clicking the refresh button or when a device reconnects.
 - **iPhone:** Locking the screen or switching apps mid-upload may cause Safari to suspend the tab. Any unfinished files will report an error and display a **Retry** button.
